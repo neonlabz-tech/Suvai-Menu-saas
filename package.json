@@ -2,12 +2,13 @@
   "name": "suvai-menu",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Suvai Menu - QR digital menu SaaS (Phase 1)",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx --tsconfig tsconfig.json scripts/seed.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.600.0",
