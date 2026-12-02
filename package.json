@@ -2,7 +2,6 @@
   "name": "suvai-menu",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
   "description": "Suvai Menu - QR digital menu SaaS (Phase 1)",
   "scripts": {
     "dev": "next dev",
