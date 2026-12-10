@@ -58,7 +58,6 @@ export default function OrderStatus({ params }: { params: { id: string } }) {
   const pct = idx >= 3 ? 1 : Math.min(1, 1 - left / total);
   const mm = String(Math.floor(left / 60)).padStart(2, "0"), ss = String(left % 60).padStart(2, "0");
   const live = !bad && idx < 3;
-  const code = (o.publicId || "").slice(-4).toUpperCase();
   const R = 54, C = 2 * Math.PI * R;
   const langs = (r?.languages || ["en"]) as Lang[];
 
@@ -85,7 +84,6 @@ export default function OrderStatus({ params }: { params: { id: string } }) {
             {!bad && r?.kitchenVideoUrl && idx < 3 && (
               <video className="o-video" src={r.kitchenVideoUrl} autoPlay loop muted playsInline />
             )}
-            {!bad && code && <div className="o-code">#{code}</div>}
             {!bad ? (
               <div className={`o-ring ${live ? "live" : "done"}`}>
                 <svg viewBox="0 0 120 120">

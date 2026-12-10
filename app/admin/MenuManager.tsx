@@ -27,6 +27,7 @@ export default function MenuManager() {
   const [error, setError] = useState("");
   const [catEdit, setCatEdit] = useState<{ id?: string; name: I18n } | null>(null);
   const [itemEdit, setItemEdit] = useState<Partial<Item> & { name: I18n; description: I18n } | null>(null);
+  const [q, setQ] = useState("");
 
   async function load() {
     try {
@@ -68,41 +69,77 @@ export default function MenuManager() {
         </div>
       </div>
       {error && <div className="err" onClick={() => setError("")}>{error}</div>}
+      {!loading && cats.length > 0 && (
+        <div className="mn-bar">
+          <div className="mn-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+            <input className="input" placeholder="Search items..." value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <div className="mn-stats">
+            <span className="mn-stat"><b>{cats.length}</b> {cats.length === 1 ? "category" : "categories"}</span>
+            <span className="mn-stat"><b>{items.length}</b> {items.length === 1 ? "item" : "items"}</span>
+            <span className="mn-stat"><b>{items.filter((i) => i.available && !i.hidden).length}</b> live</span>
+          </div>
+        </div>
+      )}
       {loading && <SkelList />}
       {!loading && cats.length === 0 && <div className="card"><p>Start by adding a category, like "Tea", "Short eats" or "Rice".</p></div>}
 
       {cats.map((c) => {
-        const list = items.filter((i) => i.categoryId === c._id);
+        const query = q.trim().toLowerCase();
+        const all = items.filter((i) => i.categoryId === c._id);
+        const list = query
+          ? all.filter((i) => LANGS.some((l) => i.name[l]?.toLowerCase().includes(query)))
+          : all;
+        if (query && list.length === 0) return null;
         return (
-          <section className="card" key={c._id}>
-            <div className="row spread">
-              <h2 style={{ margin: 0 }}>{pick(c.name, "en") || pick(c.name, "ta") || pick(c.name, "si")}
-                <span className="muted"> · {list.length} item{list.length === 1 ? "" : "s"}</span></h2>
-              <div className="row" style={{ gap: 6 }}>
-                <button className="btn small ghost" onClick={() => setItemEdit({ categoryId: c._id, name: blank(), description: blank(), available: true, hidden: false })}>+ Item</button>
-                <button className="btn small ghost" onClick={() => setCatEdit({ id: c._id, name: c.name })}>Edit</button>
-                <button className="btn small danger" onClick={() => delCat(c)}>Delete</button>
+          <section className="card mn-cat" key={c._id}>
+            <div className="mn-cat-head">
+              <div className="mn-cat-title">
+                <h2>{pick(c.name, "en") || pick(c.name, "ta") || pick(c.name, "si")}</h2>
+                <span className="mn-count">{all.length} {all.length === 1 ? "item" : "items"}</span>
               </div>
             </div>
-            {list.length === 0 && <p className="muted">No items yet.</p>}
-            {list.map((i) => (
-              <div className="item-row" key={i._id} style={{ opacity: i.hidden ? 0.5 : 1 }}>
-                {i.imageUrl ? <img className="thumb" src={i.imageUrl} alt="" /> : <div className="thumb" />}
-                <div className="grow">
-                  <b>{pick(i.name, "en") || pick(i.name, "ta") || pick(i.name, "si")}</b>
-                  <div className="muted">{LANGS.filter((l) => i.name[l]).map((l) => LANG_LABEL[l]).join(" · ")}</div>
-                </div>
-                <div className="price">{rs(i.price)}</div>
-                <button className={`badge ${i.available ? "active" : "off"}`} style={{ border: 0, cursor: "pointer" }} onClick={() => toggle(i, "available")} title="Click to change">
-                  {i.available ? "Available" : "Sold out"}
-                </button>
-                <button className={`badge ${i.hidden ? "off" : "active"}`} style={{ border: 0, cursor: "pointer" }} onClick={() => toggle(i, "hidden")} title="Click to change">
-                  {i.hidden ? "Hidden" : "Shown"}
-                </button>
-                <button className="btn small ghost" onClick={() => setItemEdit(i)}>Edit</button>
-                <button className="btn small danger" onClick={() => delItem(i)}>Delete</button>
+            {list.length === 0 ? (
+              <div className="mn-empty">No items in this category yet.</div>
+            ) : (
+              <div className="mn-list">
+                {list.map((i) => {
+                  const desc = pick(i.description, "en") || pick(i.description, "ta") || pick(i.description, "si");
+                  return (
+                    <div className={`mn-item${i.hidden ? " is-hidden" : ""}`} key={i._id}>
+                      <div className="mn-item-main">
+                        {i.imageUrl ? <img className="thumb" src={i.imageUrl} alt="" /> : <div className="thumb" />}
+                        <div className="grow">
+                          <div className="mn-item-name">{pick(i.name, "en") || pick(i.name, "ta") || pick(i.name, "si")}</div>
+                          {desc && <div className="mn-item-desc">{desc}</div>}
+                          <div className="mn-langs">
+                            {LANGS.filter((l) => i.name[l]).map((l) => (
+                              <span className="mn-lang" key={l}>{l}</span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mn-item-meta">
+                        <div className="mn-price">{rs(i.price)}</div>
+                        <button className={`mn-pill ${i.available ? "on" : "warn"}`} onClick={() => toggle(i, "available")} title="Toggle availability">
+                          {i.available ? "Available" : "Sold out"}
+                        </button>
+                        <button className={`mn-pill ${i.hidden ? "" : "on"}`} onClick={() => toggle(i, "hidden")} title="Toggle visibility">
+                          {i.hidden ? "Hidden" : "Shown"}
+                        </button>
+                        <div className="mn-actions">
+                          <button className="btn small ghost" onClick={() => setItemEdit(i)}>Edit</button>
+                          <button className="mn-icon-btn danger" onClick={() => delItem(i)} title="Delete item" aria-label="Delete item">
+                            <svg viewBox="0 0 24 24"><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></svg>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
+            )}
           </section>
         );
       })}
@@ -113,7 +150,7 @@ export default function MenuManager() {
             <h2>{catEdit.id ? "Edit category" : "New category"}</h2>
             {LANGS.map((l) => (
               <label className="field" key={l}>Name ({LANG_LABEL[l]})
-                <input className="input" value={catEdit.name[l]} onChange={(e) => setCatEdit({ ...catEdit, name: { ...catEdit.name, [l]: e.target.value } })} />
+                <input className="input" placeholder={l === "ta" ? "எ.கா. தேநீர்" : l === "si" ? "උදා. තේ" : "e.g. Tea"} value={catEdit.name[l]} onChange={(e) => setCatEdit({ ...catEdit, name: { ...catEdit.name, [l]: e.target.value } })} />
               </label>
             ))}
             <p className="muted">Fill at least one language. Empty languages fall back to English.</p>
@@ -178,14 +215,14 @@ function ItemForm({ cats, item, onClose, onSaved }: {
         </label>
         {LANGS.map((l) => (
           <label className="field" key={l}>Name ({LANG_LABEL[l]})
-            <input className="input" value={f.name[l]} onChange={(e) => setF({ ...f, name: { ...f.name, [l]: e.target.value } })} />
+            <input className="input" placeholder={l === "ta" ? "எ.கா. பால் தேநீர்" : l === "si" ? "උදා. කිරි තේ" : "e.g. Milk tea"} value={f.name[l]} onChange={(e) => setF({ ...f, name: { ...f.name, [l]: e.target.value } })} />
           </label>
         ))}
         <label className="field">Price (Rs.)
-          <input className="input" type="number" min="0" step="any" required value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
+          <input className="input" type="number" min="0" step="any" placeholder="e.g. 120" required value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
         </label>
         <label className="field">Description (optional, English)
-          <input className="input" value={f.description.en} onChange={(e) => setF({ ...f, description: { ...f.description, en: e.target.value } })} />
+          <input className="input" placeholder="e.g. Freshly brewed Ceylon milk tea" value={f.description.en} onChange={(e) => setF({ ...f, description: { ...f.description, en: e.target.value } })} />
         </label>
         <div className="row">
           {f.imageUrl ? <img className="thumb" style={{ width: 80, height: 80 }} src={f.imageUrl} alt="" /> : <div className="thumb" style={{ width: 80, height: 80 }} />}

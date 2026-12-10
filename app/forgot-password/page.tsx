@@ -33,7 +33,7 @@ export default function ForgotPassword() {
             <p className="muted">Enter the email you sign in with. We will email you a link to set a new password.</p>
             {error && <div className="err">{error}</div>}
             <label className="field">Email
-              <input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+              <input className="input" type="email" placeholder="you@restaurant.lk" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
             </label>
             <button className="btn lg" style={{ width: "100%" }} disabled={busy}>{busy ? "Sending..." : "Send reset link"}</button>
             <div className="muted" style={{ textAlign: "center" }}><a href="/login">← Back to sign in</a></div>

@@ -1,23 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { playOrderBeep } from "@/lib/sound";
 
 type O = { id: string; status: string; tableNumber: number; total: number };
-
-function beep() {
-  try {
-    const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
-    const ctx = new Ctx();
-    [0, 0.22, 0.44].forEach((t, i) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = "sine"; o.frequency.value = i === 2 ? 1175 : 880;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.35, ctx.currentTime + t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.2);
-      o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.22);
-    });
-  } catch {}
-}
 
 /** Bell in the dashboard top bar: polls for new orders on every admin page. */
 export default function OrderAlerts() {
@@ -48,7 +34,7 @@ export default function OrderAlerts() {
         if (seen.current) {
           const fresh = waiting.filter((o) => !seen.current!.has(o.id));
           if (fresh.length) {
-            if (!pathRef.current.startsWith("/admin/orders")) beep();
+            if (!pathRef.current.startsWith("/admin/orders")) playOrderBeep();
             fresh.forEach((o) => {
               const text = `New order · Table ${o.tableNumber} · Rs. ${o.total}`;
               setToasts((t) => [...t, { key: o.id, text }]);
@@ -67,7 +53,7 @@ export default function OrderAlerts() {
 
   async function enable() {
     try { setPerm(await Notification.requestPermission()); } catch {}
-    beep();
+    playOrderBeep();
   }
 
   return (

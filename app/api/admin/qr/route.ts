@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { connectDB } from "@/lib/db";
 import { Restaurant, Table } from "@/lib/models";
 import { requireAdmin } from "@/lib/auth";
-import { menuBaseUrl } from "@/lib/util";
+import { menuBaseUrl, tableOrderUrl, useSubdomains } from "@/lib/util";
 import { ensureTables } from "@/lib/tables";
 
 export const dynamic = "force-dynamic";
@@ -24,12 +24,12 @@ export async function GET(req: NextRequest) {
   if (!(n >= 0 && n <= 200)) return NextResponse.json({ error: "Bad table" }, { status: 400 });
   const format = req.nextUrl.searchParams.get("format") === "png" ? "png" : "svg";
 
-  let url = menuBaseUrl(r.slug) + "/";
+  let url = menuBaseUrl(r.slug) + (useSubdomains() ? "/" : "");
   if (n > 0) {
     await ensureTables(a.session.restaurantId, r.tableCount);
     const t = await Table.findOne({ restaurantId: a.session.restaurantId, number: n }).lean<{ token: string }>();
     if (!t) return NextResponse.json({ error: "Table not found" }, { status: 404 });
-    url = `${menuBaseUrl(r.slug)}/t/${t.token}`;
+    url = tableOrderUrl(r.slug, t.token);
   }
 
   if (format === "png") {
