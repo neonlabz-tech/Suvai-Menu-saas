@@ -40,10 +40,10 @@ export default function ResetPassword() {
             <h1>Choose a new password</h1>
             {error && <div className="err">{error}</div>}
             <label className="field">New password
-              <input className="input" type={show ? "text" : "password"} autoComplete="new-password" minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} required autoFocus />
+              <input className="input" type={show ? "text" : "password"} placeholder="At least 8 characters" autoComplete="new-password" minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} required autoFocus />
             </label>
             <label className="field">Confirm password
-              <input className="input" type={show ? "text" : "password"} autoComplete="new-password" minLength={8} value={pw2} onChange={(e) => setPw2(e.target.value)} required />
+              <input className="input" type={show ? "text" : "password"} placeholder="Re-enter new password" autoComplete="new-password" minLength={8} value={pw2} onChange={(e) => setPw2(e.target.value)} required />
             </label>
             <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show password</label>
             <button className="btn lg" style={{ width: "100%" }} disabled={busy || !token}>{busy ? "Saving..." : "Change password"}</button>

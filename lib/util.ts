@@ -25,12 +25,30 @@ export function cleanI18n(v: unknown, max = 120): Record<Lang, string> {
   return out;
 }
 
-/** Public URL of a restaurant's menu, e.g. http://rasa-tea.localhost:3000 or https://rasa-tea.suvaimenu.lk */
-export function menuBaseUrl(slug: string) {
-  const domain = process.env.APP_DOMAIN || "localhost";
-  const scheme = process.env.APP_SCHEME || "http";
+export function useSubdomains() {
+  if (process.env.USE_SUBDOMAINS === "false") return false;
+  if (process.env.USE_SUBDOMAINS === "true") return true;
+  const domain = (process.env.APP_DOMAIN || process.env.VERCEL_URL || "localhost").toLowerCase();
+  return !domain.endsWith(".vercel.app");
+}
+
+function appBaseUrl() {
+  const domain = process.env.APP_DOMAIN || process.env.VERCEL_URL || "localhost";
+  const scheme = process.env.APP_SCHEME || (domain === "localhost" ? "http" : "https");
   const port = process.env.APP_PORT ? `:${process.env.APP_PORT}` : "";
-  return `${scheme}://${slug}.${domain}${port}`;
+  return { domain, scheme, port, base: `${scheme}://${domain}${port}` };
+}
+
+/** Public URL of a restaurant's menu, e.g. http://rasa-tea.localhost:3000 or https://app.vercel.app/m/rasa-tea */
+export function menuBaseUrl(slug: string) {
+  const { domain, scheme, port, base } = appBaseUrl();
+  return useSubdomains() ? `${scheme}://${slug}.${domain}${port}` : `${base}/m/${slug}`;
+}
+
+/** Public URL encoded in a table's secret QR code. */
+export function tableOrderUrl(slug: string, token: string) {
+  const { base } = appBaseUrl();
+  return useSubdomains() ? `${menuBaseUrl(slug)}/t/${token}` : `${base}/t/${token}`;
 }
 
 export const json = (data: unknown, status = 200) =>

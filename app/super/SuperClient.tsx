@@ -19,6 +19,7 @@ export default function SuperClient() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [edit, setEdit] = useState<(R & { adminEmail: string }) | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
 
   async function load() {
     const res = await fetch("/api/super/restaurants");
@@ -96,44 +97,57 @@ export default function SuperClient() {
             <tbody>
               {list.map((r) => (
                 <tr key={r.id}>
-                  <td><b>{r.name}</b><div className="muted">{r.adminEmail}</div></td>
-                  <td><a href={r.url} target="_blank" rel="noreferrer">{r.slug}</a></td>
-                  <td><span className={`badge ${r.status}`}>{r.status}</span></td>
+                  <td><b>{r.name}</b><div className="muted" style={{ fontSize: ".8rem", marginTop: 2 }}>{r.adminEmail}</div></td>
+                  <td style={{ whiteSpace: "nowrap" }}><a className="tbl-link" href={r.url} target="_blank" rel="noreferrer">{r.slug}</a></td>
+                  <td style={{ whiteSpace: "nowrap" }}><span className={`badge ${r.status}`}>{r.status}</span></td>
                   <td>
-                    <select className="input" style={{ width: 110 }} value={r.plan} onChange={(e) => patch(r.id, { plan: e.target.value })}>
+                    <select className="input tbl-select" value={r.plan} onChange={(e) => patch(r.id, { plan: e.target.value })}>
                       <option value="starter">Starter</option><option value="growth">Growth</option><option value="pro">Pro</option>
                     </select>
                   </td>
-                  <td>
-                    <label className="row" style={{ gap: 6 }}>
+                  <td style={{ whiteSpace: "nowrap" }}>
+                    <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".85rem", cursor: "pointer" }}>
                       <input type="checkbox" checked={r.orderingEnabled} onChange={(e) => patch(r.id, { orderingEnabled: e.target.checked })} />
                       {r.orderingEnabled ? "On" : "Off"}
                     </label>
                   </td>
-                  <td>{fmt(r.trialEndsAt)}</td>
-                  <td>{fmt(r.paidUntil)}</td>
-                  <td>{r.items}</td>
+                  <td style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{fmt(r.trialEndsAt)}</td>
+                  <td style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{fmt(r.paidUntil)}</td>
+                  <td style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{r.items}</td>
                   <td>
-                    <div className="row" style={{ gap: 6 }}>
-                      {r.status !== "active" && <button className="btn small" onClick={() => {
-                        const d = new Date(); d.setMonth(d.getMonth() + 1);
-                        patch(r.id, { status: "active", paidUntil: d.toISOString() });
-                      }}>Mark paid (1 mo)</button>}
-                      {r.status === "active" && <button className="btn small ghost" onClick={() => {
-                        const base = r.paidUntil && new Date(r.paidUntil) > new Date() ? new Date(r.paidUntil) : new Date();
-                        base.setMonth(base.getMonth() + 1);
-                        patch(r.id, { paidUntil: base.toISOString() });
-                      }}>+1 month</button>}
-                      {r.status !== "suspended"
-                        ? <button className="btn small ghost" onClick={() => patch(r.id, { status: "suspended" })}>Suspend</button>
-                        : <button className="btn small ghost" onClick={() => patch(r.id, { status: "trial" })}>Reactivate</button>}
+                    <div className="act-wrap">
+                      {r.status !== "active" ? (
+                        <button className="btn small" onClick={() => {
+                          const d = new Date(); d.setMonth(d.getMonth() + 1);
+                          patch(r.id, { status: "active", paidUntil: d.toISOString() });
+                        }}>Mark paid</button>
+                      ) : (
+                        <button className="btn small ghost" onClick={() => {
+                          const base = r.paidUntil && new Date(r.paidUntil) > new Date() ? new Date(r.paidUntil) : new Date();
+                          base.setMonth(base.getMonth() + 1);
+                          patch(r.id, { paidUntil: base.toISOString() });
+                        }}>+1 month</button>
+                      )}
                       <button className="btn small ghost" onClick={() => { setErr(""); setEdit({ ...r }); }}>Edit</button>
-                      <button className="btn small ghost" onClick={() => patch(r.id, { extendTrialDays: 14 })}>+14d trial</button>
-                      <button className="btn small ghost" onClick={() => {
-                        const p = prompt("New password for this restaurant admin (min 8 characters):");
-                        if (p) patch(r.id, { resetPassword: p });
-                      }}>Reset password</button>
-                      <button className="btn small danger" onClick={() => remove(r)}>Delete</button>
+                      <button type="button" className="act-trigger" aria-label="More actions" onClick={() => setMenuId(menuId === r.id ? null : r.id)}>⋯</button>
+                      {menuId === r.id && (
+                        <>
+                          <div style={{ position: "fixed", inset: 0, zIndex: 35 }} onClick={() => setMenuId(null)} />
+                          <div className="act-menu">
+                            <button className="act-item" onClick={() => { setMenuId(null); patch(r.id, { extendTrialDays: 14 }); }}>+14 days trial</button>
+                            {r.status !== "suspended"
+                              ? <button className="act-item" onClick={() => { setMenuId(null); patch(r.id, { status: "suspended" }); }}>Suspend</button>
+                              : <button className="act-item" onClick={() => { setMenuId(null); patch(r.id, { status: "trial" }); }}>Reactivate</button>}
+                            <button className="act-item" onClick={() => {
+                              setMenuId(null);
+                              const p = prompt("New password for this restaurant admin (min 8 characters):");
+                              if (p) patch(r.id, { resetPassword: p });
+                            }}>Reset password</button>
+                            <div className="act-sep" />
+                            <button className="act-item danger" onClick={() => { setMenuId(null); remove(r); }}>Delete restaurant</button>
+                          </div>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -148,14 +162,14 @@ export default function SuperClient() {
           <form className="modal stack" onClick={(e) => e.stopPropagation()} onSubmit={saveEdit}>
             <h2>Edit restaurant</h2>
             {err && <div className="err">{err}</div>}
-            <label className="field">Restaurant name<input className="input" required value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
-            <label className="field">Admin email<input className="input" type="email" required value={edit.adminEmail} onChange={(e) => setEdit({ ...edit, adminEmail: e.target.value })} /></label>
+            <label className="field">Restaurant name<input className="input" placeholder="e.g. Rasa Tea Kadai" required value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
+            <label className="field">Admin email<input className="input" type="email" placeholder="owner@restaurant.lk" required value={edit.adminEmail} onChange={(e) => setEdit({ ...edit, adminEmail: e.target.value })} /></label>
             <div className="grid2">
-              <label className="field">Phone<input className="input" value={edit.phone || ""} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></label>
-              <label className="field">City<input className="input" value={edit.city || ""} onChange={(e) => setEdit({ ...edit, city: e.target.value })} /></label>
+              <label className="field">Phone<input className="input" placeholder="021 222 3344" value={edit.phone || ""} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></label>
+              <label className="field">City<input className="input" placeholder="e.g. Jaffna" value={edit.city || ""} onChange={(e) => setEdit({ ...edit, city: e.target.value })} /></label>
             </div>
-            <label className="field">Address<input className="input" value={edit.address || ""} onChange={(e) => setEdit({ ...edit, address: e.target.value })} /></label>
-            <p className="muted">Menu address ({edit.slug}) can't be changed, because printed QR codes use it.</p>
+            <label className="field">Address<input className="input" placeholder="e.g. Hospital Road, Jaffna" value={edit.address || ""} onChange={(e) => setEdit({ ...edit, address: e.target.value })} /></label>
+            <p className="modal-note">Menu address (<b>{edit.slug}</b>) can&apos;t be changed, because printed QR codes use it.</p>
             <div className="row" style={{ justifyContent: "flex-end" }}>
               <button type="button" className="btn ghost" onClick={() => setEdit(null)}>Cancel</button>
               <button className="btn" disabled={busy}>{busy ? "Saving..." : "Save"}</button>
@@ -170,19 +184,19 @@ export default function SuperClient() {
             <h2>Onboard a restaurant</h2>
             <p className="muted">Creates the restaurant, its admin login and a 30-day free trial.</p>
             {err && <div className="err">{err}</div>}
-            <label className="field">Restaurant name<input className="input" required {...f("name")} /></label>
+            <label className="field">Restaurant name<input className="input" placeholder="e.g. Rasa Tea Kadai" required {...f("name")} /></label>
             <label className="field">Subdomain (lowercase, e.g. rasa-tea)
               <input className="input" placeholder="auto from name" {...f("slug")} />
             </label>
             <div className="grid2">
-              <label className="field">Admin email<input className="input" type="email" required {...f("adminEmail")} /></label>
-              <label className="field">Admin password (min 8)<input className="input" type="text" required minLength={8} {...f("adminPassword")} /></label>
+              <label className="field">Admin email<input className="input" type="email" placeholder="owner@restaurant.lk" required {...f("adminEmail")} /></label>
+              <label className="field">Admin password (min 8)<input className="input" type="text" placeholder="At least 8 characters" required minLength={8} {...f("adminPassword")} /></label>
             </div>
             <div className="grid2">
-              <label className="field">Phone<input className="input" {...f("phone")} /></label>
-              <label className="field">City<input className="input" {...f("city")} /></label>
+              <label className="field">Phone<input className="input" placeholder="021 222 3344" {...f("phone")} /></label>
+              <label className="field">City<input className="input" placeholder="e.g. Jaffna" {...f("city")} /></label>
             </div>
-            <label className="field">Address<input className="input" {...f("address")} /></label>
+            <label className="field">Address<input className="input" placeholder="e.g. Hospital Road, Jaffna" {...f("address")} /></label>
             <label className="field">Plan
               <select className="input" {...f("plan")}><option value="starter">Starter</option><option value="growth">Growth</option><option value="pro">Pro</option></select>
             </label>

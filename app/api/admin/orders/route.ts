@@ -21,8 +21,8 @@ export async function GET(req: NextRequest) {
   const view = v === "today" ? "today" : v === "history" ? "history" : "active";
   const date = req.nextUrl.searchParams.get("date") || ""; // YYYY-MM-DD, used by history
 
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  const lkToday = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  const startOfDay = new Date(`${lkToday}T00:00:00+05:30`);
 
   // History: finished orders (paid, rejected or cancelled), newest first, optionally for one day (Sri Lanka time)
   let histRange: Record<string, Date> | null = null;

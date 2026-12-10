@@ -3,7 +3,7 @@ import { connectDB } from "@/lib/db";
 import { Restaurant } from "@/lib/models";
 import { requireAdmin } from "@/lib/auth";
 import { ensureTables } from "@/lib/tables";
-import { menuBaseUrl } from "@/lib/util";
+import { tableOrderUrl } from "@/lib/util";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,6 @@ export async function GET() {
   if (!r) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const tables = await ensureTables(a.session.restaurantId, r.tableCount);
   return NextResponse.json({
-    tables: tables.map((t) => ({ id: String(t._id), number: t.number, url: `${menuBaseUrl(r.slug)}/t/${t.token}` })),
+    tables: tables.map((t) => ({ id: String(t._id), number: t.number, url: tableOrderUrl(r.slug, t.token) })),
   });
 }

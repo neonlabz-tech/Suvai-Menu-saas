@@ -2,24 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SkelOrders } from "@/components/Skeleton";
 import { pick, rs } from "@/lib/i18n";
+import { playOrderBeep } from "@/lib/sound";
 
 type O = {
   id: string; tableNumber: number; items: { name: Record<string, string>; price: number; qty: number }[]; total: number;
   customerName: string; note: string; status: string; rejectReason: string; paymentStatus: string; createdAt: string;
 };
 const LABEL: Record<string, string> = { pending: "New", confirmed: "Confirmed", preparing: "Preparing", ready: "Ready", served: "Served", rejected: "Rejected", cancelled: "Cancelled" };
-
-function beep() {
-  try {
-    const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
-    const ctx = new Ctx();
-    [0, 0.25, 0.5].forEach((d) => {
-      const o = ctx.createOscillator(); const g = ctx.createGain();
-      o.connect(g); g.connect(ctx.destination); o.frequency.value = 880; g.gain.value = 0.2;
-      o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + 0.15);
-    });
-  } catch {}
-}
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true });
 const ago = (iso: string) => {
   const m = Math.max(0, Math.round((Date.now() - +new Date(iso)) / 60000));
@@ -39,12 +28,16 @@ export default function OrdersPage() {
   const soundRef = useRef(false);
   soundRef.current = sound;
 
+  useEffect(() => {
+    try { if (localStorage.getItem("sm-order-sound") === "1") setSound(true); } catch {}
+  }, []);
+
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/orders?view=${view}${view === "history" && date ? `&date=${date}` : ""}`, { cache: "no-store" });
     if (!res.ok) return;
     const d = await res.json();
     const pendingIds: string[] = d.orders.filter((o: O) => o.status === "pending").map((o: O) => o.id);
-    if (seen.current && pendingIds.some((id) => !seen.current!.has(id)) && soundRef.current) beep();
+    if (seen.current && pendingIds.some((id) => !seen.current!.has(id)) && soundRef.current) playOrderBeep();
     seen.current = new Set(pendingIds.concat([...(seen.current || [])]));
     setOrders(d.orders); setCash(d.cashToday); setHistTotal(d.historyTotal || 0); setLoaded(true);
   }, [view, date]);
@@ -71,7 +64,12 @@ export default function OrdersPage() {
           <button className={`btn small ${view === "active" ? "" : "ghost"}`} onClick={() => setView("active")}>Open</button>
           <button className={`btn small ${view === "today" ? "" : "ghost"}`} onClick={() => setView("today")}>Today</button>
           <button className={`btn small ${view === "history" ? "" : "ghost"}`} onClick={() => { setLoaded(false); setView("history"); }}>History</button>
-          <button className={`btn small ${sound ? "" : "ghost"}`} onClick={() => { setSound(!sound); if (!sound) beep(); }}>
+          <button className={`btn small ${sound ? "" : "ghost"}`} onClick={() => {
+            const next = !sound;
+            setSound(next);
+            try { localStorage.setItem("sm-order-sound", next ? "1" : "0"); } catch {}
+            if (next) playOrderBeep();
+          }}>
             {sound ? "Sound on" : "Turn sound on"}
           </button>
         </div>

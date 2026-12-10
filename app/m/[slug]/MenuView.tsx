@@ -139,25 +139,47 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
               <h2 style={{ margin: 0 }}>{orderToken ? t.yourOrder : t.myPicks}{table > 0 ? ` · ${t.table} ${table}` : ""}</h2>
               <button className="btn small ghost" onClick={() => setOpen(false)}>x</button>
             </div>
-            {picked.map((i) => (
-              <div className="row spread" key={i.id} style={{ flexWrap: "nowrap" }}>
-                <span style={{ fontSize: "1.1rem" }}>{picks[i.id]} x {pick(i.name, lang)}</span>
-                <b>{rs(i.price * picks[i.id])}</b>
+            {picked.length === 0 ? (
+              <div className="rf-empty" style={{ padding: "22px 0" }}>
+                <span>🛒</span>
+                <b>Cart is empty</b>
+                <p style={{ marginTop: 4 }}>{t.pickHint}</p>
               </div>
-            ))}
-            <div className="row spread" style={{ borderTop: "1px solid var(--line)", paddingTop: 10, fontSize: "1.2rem" }}>
-              <b>{t.total}</b><b className="price">{rs(total)}</b>
-            </div>
-            {orderToken && (
+            ) : (
               <>
-                <input className="input" placeholder={t.yourName} value={custName} maxLength={40} onChange={(e) => setCustName(e.target.value)} />
-                <input className="input" placeholder={t.note} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
-                <div className="muted" style={{ textAlign: "center" }}>{t.cashOnly}</div>
-                {orderErr && <div className="err">{orderErr}</div>}
-                <button className="btn" disabled={sending} onClick={placeOrder}>{sending ? t.sending : t.placeOrder}</button>
+                {picked.map((i) => (
+                  <div className="row spread" key={i.id} style={{ flexWrap: "nowrap" }}>
+                    <span style={{ fontSize: "1.05rem" }}>{picks[i.id]} x {pick(i.name, lang)}</span>
+                    <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+                      <b>{rs(i.price * picks[i.id])}</b>
+                      <button
+                        type="button"
+                        className="btn small danger"
+                        aria-label={`Remove ${pick(i.name, lang)}`}
+                        onClick={() => setPicks((p) => {
+                          const n = { ...p };
+                          delete n[i.id];
+                          return n;
+                        })}
+                      >✕</button>
+                    </div>
+                  </div>
+                ))}
+                <div className="row spread" style={{ borderTop: "1px solid var(--line)", paddingTop: 10, fontSize: "1.2rem" }}>
+                  <b>{t.total}</b><b className="price">{rs(total)}</b>
+                </div>
+                {orderToken && (
+                  <>
+                    <input className="input" placeholder={t.yourName} value={custName} maxLength={40} onChange={(e) => setCustName(e.target.value)} />
+                    <input className="input" placeholder={t.note} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
+                    <div className="muted" style={{ textAlign: "center" }}>{t.cashOnly}</div>
+                    {orderErr && <div className="err">{orderErr}</div>}
+                    <button className="btn" disabled={sending} onClick={placeOrder}>{sending ? t.sending : t.placeOrder}</button>
+                  </>
+                )}
+                <button className="btn ghost" onClick={() => { setPicks({}); setOpen(false); }}>{t.clear}</button>
               </>
             )}
-            <button className="btn ghost" onClick={() => { setPicks({}); setOpen(false); }}>{t.clear}</button>
           </div>
         </div>
   ) : null;
@@ -243,7 +265,7 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
                 {langs.map((l) => <option key={l} value={l}>{LANG_LABEL[l]}</option>)}
               </select>
             )}
-            <button className="rf-cart" onClick={() => count > 0 && setOpen(true)} aria-label="Cart">
+            <button className="rf-cart" onClick={() => setOpen(true)} aria-label="Cart">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.6 12.400a2 2 0 0 0 2 1.600h7.800a2 2 0 0 0 2-1.500L21 7H6" /></svg>
               {count > 0 && <em key={count}>{count}</em>}
             </button>
@@ -257,10 +279,9 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
         </div>
 
         {orderToken && lastOrder && <a className="rf-track mb" href={`/o/${lastOrder}`}><i />{t.trackOrder}<span>→</span></a>}
-        {(r.whatsapp || r.phone || r.reviewUrl) && (
+        {(r.whatsapp || r.reviewUrl) && (
           <div className="rf-quick">
             {r.whatsapp && <a className="wa" href={`https://wa.me/${r.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">WhatsApp</a>}
-            {r.phone && <a href={`tel:${r.phone.replace(/\s/g, "")}`}>📞 Call</a>}
             {r.reviewUrl && <a href={r.reviewUrl} target="_blank" rel="noreferrer">⭐ {t.review}</a>}
           </div>
         )}
@@ -285,6 +306,11 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
                 </div>
               )}
             </div>
+            {r.phone && r.phone.replace(/[^\d+]/g, "") && (
+              <a className="rf-call-btn" href={`tel:${r.phone.replace(/[^\d+]/g, "")}`} aria-label={`Call ${r.name}`} title={`Call ${r.phone}`}>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
+              </a>
+            )}
             </div>
 
             <div className="rf-cats">
@@ -353,13 +379,12 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
                 <div className="rf-sum"><span>{t.total}</span><b key={total}>{rs(total)}</b></div>
                 <button className="rf-place" disabled={count === 0} onClick={() => setOpen(true)}>{orderToken ? t.placeOrder : t.showStaff} →</button>
               </div>
-              <div className="rf-powered">{t.poweredBy} <img src="/suvai-logo-dark.png" alt="Suvai Menu" /></div>
             </div>
           </aside>
         </div>
-
-        <div className="rf-powered mob">{t.poweredBy} <img src="/suvai-logo-dark.png" alt="Suvai Menu" /></div>
       </div>
+
+      <footer className="rf-powered">{t.poweredBy} <img src="/suvai-logo-dark.png" alt="Suvai Menu" /></footer>
 
       {count > 0 && !open && (
         <div className="rf-bar">

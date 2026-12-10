@@ -192,7 +192,7 @@ export function MobileMenu() {
       {open && <div className="sp-drawer-back" onClick={() => setOpen(false)} />}
       <div className={`sp-drawer ${open ? "open" : ""}`}>
         {NAV_LINKS.map(([h, t]) => <a key={h} href={h} onClick={() => setOpen(false)}>{t}</a>)}
-        <a className="sp-btn white" href="/login">Log in</a>
+        <a className="sp-btn green" href="#cta" onClick={() => setOpen(false)}>Start free trial</a>
       </div>
     </>
   );
