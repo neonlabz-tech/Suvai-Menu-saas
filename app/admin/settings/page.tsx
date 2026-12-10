@@ -94,6 +94,24 @@ export default function SettingsPage() {
                   <div className="muted" style={{ fontSize: ".78rem" }}>Square image works best for your menu header.</div>
                 </div>
               </div>
+              <div className="stack" style={{ gap: 10, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+                <div style={{ fontWeight: 700, fontSize: ".88rem" }}>Cover image</div>
+                <div className="muted" style={{ fontSize: ".82rem" }}>The big photo at the top of your menu. Use a wide photo of your food or shop.</div>
+                <div style={{ position: "relative", height: 130, borderRadius: 14, overflow: "hidden", color: "#fff", background: `linear-gradient(120deg, ${s.brandColor}, ${s.brandColor2 || `color-mix(in srgb, ${s.brandColor} 55%, #147450)`})` }}>
+                  {s.coverUrl && <img src={s.coverUrl} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
+                  <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "10px 14px", display: "flex", alignItems: "center", gap: 10, fontWeight: 800, background: `linear-gradient(120deg, color-mix(in srgb, ${s.brandColor} 62%, rgba(8,18,14,.55)), color-mix(in srgb, ${s.brandColor2 || s.brandColor} 62%, rgba(8,18,14,.55)))` }}>
+                    {s.logoUrl ? <img src={s.logoUrl} alt="" style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", background: "#fff", border: "2px solid #fff" }} /> : <span style={{ width: 34, height: 34, borderRadius: "50%", background: "#fff", color: s.brandColor, display: "grid", placeItems: "center" }}>{(s.name || "S").slice(0, 1).toUpperCase()}</span>}
+                    {s.name}
+                  </div>
+                </div>
+                <div className="row">
+                  <label className="btn ghost small" style={{ cursor: "pointer" }}>
+                    {s.coverUrl ? "Change cover image" : "Upload cover image"}
+                    <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && uploadImage(e.target.files[0], "cover")} />
+                  </label>
+                  {s.coverUrl && <button type="button" className="btn small ghost" onClick={() => { set("coverUrl", ""); setMsg("Cover removed. Press Save settings."); }}>Remove (use colour only)</button>}
+                </div>
+              </div>
             </div>
 
             <div className="card stack set-card">
@@ -119,25 +137,6 @@ export default function SettingsPage() {
             </div>
 
             <div className="card stack set-card">
-              <h2>Cover image</h2>
-              <div className="muted">The big photo at the top of your menu. Use a wide photo of your food or shop. Your menu colour is added on the info bar.</div>
-              <div style={{ position: "relative", height: 150, borderRadius: 16, overflow: "hidden", color: "#fff", background: `linear-gradient(120deg, ${s.brandColor}, ${s.brandColor2 || `color-mix(in srgb, ${s.brandColor} 55%, #147450)`})` }}>
-                {s.coverUrl && <img src={s.coverUrl} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
-                <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "10px 14px", display: "flex", alignItems: "center", gap: 10, fontWeight: 800, background: `linear-gradient(120deg, color-mix(in srgb, ${s.brandColor} 62%, rgba(8,18,14,.55)), color-mix(in srgb, ${s.brandColor2 || s.brandColor} 62%, rgba(8,18,14,.55)))` }}>
-                  {s.logoUrl ? <img src={s.logoUrl} alt="" style={{ width: 38, height: 38, borderRadius: "50%", objectFit: "cover", background: "#fff", border: "2px solid #fff" }} /> : <span style={{ width: 38, height: 38, borderRadius: "50%", background: "#fff", color: s.brandColor, display: "grid", placeItems: "center" }}>{(s.name || "S").slice(0, 1).toUpperCase()}</span>}
-                  {s.name}
-                </div>
-              </div>
-              <div className="row">
-                <label className="btn ghost small" style={{ cursor: "pointer" }}>
-                  {s.coverUrl ? "Change cover image" : "Upload cover image"}
-                  <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && uploadImage(e.target.files[0], "cover")} />
-                </label>
-                {s.coverUrl && <button type="button" className="btn small ghost" onClick={() => { set("coverUrl", ""); setMsg("Cover removed. Press Save settings."); }}>Remove (use colour only)</button>}
-              </div>
-            </div>
-
-            <div className="card stack set-card">
               <h2>Menu colour</h2>
               <div className="muted">Pick a ready gradient, or choose your own start and end colours.</div>
               <div className="row">
@@ -158,7 +157,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="card stack set-card">
-              <h2>Languages &amp; Tables</h2>
+              <h2>Languages, Tables &amp; Plan</h2>
               <div className="row">
                 {LANGS.map((l) => (
                   <label className="row" key={l}><input type="checkbox" checked={s.languages.includes(l)} onChange={() => toggleLang(l)} /> {LANG_LABEL[l]}</label>
@@ -174,14 +173,13 @@ export default function SettingsPage() {
                   <input className="input" type="number" min={0} max={200} placeholder="e.g. 10" value={s.tableCount} onChange={(e) => set("tableCount", Number(e.target.value))} />
                 </label>
               </div>
-            </div>
-
-            <div className="card stack set-card">
-              <h2>Menu address &amp; Plan</h2>
-              <a className="tbl-link" href={s.menuUrl} target="_blank" rel="noreferrer">{s.menuUrl}</a>
-              <div className="row" style={{ gap: 8 }}>
-                <span className="badge">{s.plan}</span>
-                <span className={`badge ${s.status}`}>{s.status}</span>
+              <div className="stack" style={{ gap: 8, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+                <div style={{ fontWeight: 700, fontSize: ".88rem" }}>Menu address &amp; Plan</div>
+                <a className="tbl-link" href={s.menuUrl} target="_blank" rel="noreferrer">{s.menuUrl}</a>
+                <div className="row" style={{ gap: 8 }}>
+                  <span className="badge">{s.plan}</span>
+                  <span className={`badge ${s.status}`}>{s.status}</span>
+                </div>
               </div>
             </div>
         </div>
