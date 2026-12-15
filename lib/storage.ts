@@ -12,7 +12,10 @@ export async function saveImage(input: Buffer, kind: "item" | "logo" | "cover", 
   const size = kind === "logo" ? 400 : kind === "cover" ? 1600 : 900;
   let out: Buffer;
   try {
-    out = await sharp(input).rotate().resize({ width: size, height: size, fit: "inside", withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
+    out =
+      kind === "item"
+        ? await sharp(input).rotate().resize({ width: 800, height: 800, fit: "cover", position: "centre" }).webp({ quality: 82 }).toBuffer()
+        : await sharp(input).rotate().resize({ width: size, height: size, fit: "inside", withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
   } catch {
     throw new Error("File is not a valid image");
   }

@@ -48,6 +48,10 @@ export const UI: Record<Lang, Record<string, string>> = {
     orderMore: "மேலும் ஆர்டர் செய்",
     reason: "காரணம்",
     updating: "தானாகப் புதுப்பிக்கப்படுகிறது",
+    cancelOrder: "ஆர்டரை ரத்து செய்",
+    cancelling: "ரத்து செய்யப்படுகிறது...",
+    cancelConfirm: "இந்த ஆர்டரை ரத்து செய்யவா?",
+    cancelTooLate: "ஊழியர்கள் ஏற்கனவே ஆர்டரை உறுதிப்படுத்திவிட்டார்கள், எனவே ரத்து செய்ய முடியாது.",
   },
   en: {
     pickHint: "Pick your favourites from the menu",
@@ -93,6 +97,10 @@ export const UI: Record<Lang, Record<string, string>> = {
     orderMore: "Order more",
     reason: "Reason",
     updating: "Updates automatically",
+    cancelOrder: "Cancel order",
+    cancelling: "Cancelling...",
+    cancelConfirm: "Cancel this order?",
+    cancelTooLate: "Staff already confirmed this order, so it cannot be cancelled.",
   },
   si: {
     pickHint: "මෙනුවෙන් ඔබේ කැමති දේ තෝරන්න",
@@ -138,6 +146,10 @@ export const UI: Record<Lang, Record<string, string>> = {
     orderMore: "තවත් ඇණවුම් කරන්න",
     reason: "හේතුව",
     updating: "ස්වයංක්‍රීයව යාවත්කාලීන වේ",
+    cancelOrder: "ඇණවුම අවලංගු කරන්න",
+    cancelling: "අවලංගු කරමින්...",
+    cancelConfirm: "මෙම ඇණවුම අවලංගු කරන්නද?",
+    cancelTooLate: "කාර්ය මණ්ඩලය දැනටමත් ඇණවුම තහවුරු කර ඇති බැවින් අවලංගු කළ නොහැක.",
   },
 };
 
@@ -145,6 +157,29 @@ export const UI: Record<Lang, Record<string, string>> = {
 export function pick(v: Partial<Record<Lang, string>> | undefined, lang: Lang): string {
   if (!v) return "";
   return v[lang] || v.en || v.ta || v.si || "";
+}
+
+const normName = (s: string | undefined) => (s || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Returns true if any non-empty language name in `candidate` already exists in `existing`. */
+export function hasDuplicateCategoryName(
+  existing: { _id?: unknown; name?: Partial<Record<Lang, string>> }[],
+  candidate: Partial<Record<Lang, string>>,
+  excludeId?: string
+): boolean {
+  const keys: Lang[] = ["ta", "en", "si"];
+  const used = new Set<string>();
+  for (const c of existing) {
+    if (excludeId && String(c._id) === String(excludeId)) continue;
+    for (const l of keys) {
+      const v = normName(c.name?.[l]);
+      if (v) used.add(v);
+    }
+  }
+  return keys.some((l) => {
+    const v = normName(candidate[l]);
+    return Boolean(v && used.has(v));
+  });
 }
 
 export const rs = (n: number) => "Rs. " + Number(n).toLocaleString("en-LK", { maximumFractionDigits: 2 });

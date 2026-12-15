@@ -1,15 +1,43 @@
 import Link from "next/link";
-import { BackToTop, CountUp, MobileMenu, Parallax, PhoneDemo, Reveal, ScrollBar, ShowcasePhone, SmoothScroll, StickyNav } from "@/components/landing";
+import { BackToTop, CountUp, HeroStage3D, MobileMenu, Parallax, PhoneDemo, Reveal, ScrollBar, ShowcasePhone, SmoothScroll, StickyNav } from "@/components/landing";
 
 const STEPS = [
   ["01", "We set you up", "Tell us your shop name. We create your menu address and your login."],
   ["02", "Add your menu", "Upload photos, set prices, write names in Tamil, English and Sinhala."],
   ["03", "Print the QR", "Stick one on every table. Customers scan and your shop goes digital."],
 ];
-const SHOPS = ["Restaurants", "Cafés", "Coffee shops", "Tea shops", "Bakeries", "Juice bars", "Hotels", "Kottu houses", "Sweet shops", "Food courts"];
+
+function StepIcon({ index }: { index: number }) {
+  if (index === 0) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M3 9l1.5-4.5A2 2 0 0 1 6.4 3h11.2a2 2 0 0 1 1.9 1.5L21 9" />
+        <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
+        <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+      </svg>
+    );
+  }
+  if (index === 1) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="4" y="3" width="16" height="18" rx="3" />
+        <path d="M8 8h8M8 12h8M8 16h5" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <path d="M14 14h3v3h-3zM17 17h4v4h-4zM21 14v.01M14 21h.01" />
+    </svg>
+  );
+}
+const SHOPS = ["Restaurants", "Cafes", "Coffee shops", "Tea shops", "Bakeries", "Juice bars", "Hotels", "Kottu houses", "Sweet shops", "Food courts"];
 const FOR: [string, string, string, string][] = [
   ["🍽️", "#e4f6ee", "Restaurants", "Full menus, categories and table ordering for busy dining rooms."],
-  ["☕", "#e3f0f8", "Cafés & coffee shops", "Show every brew, size and add-on with photos. Customers order from the table."],
+  ["☕", "#e3f0f8", "Cafes & coffee shops", "Show every brew, size and add-on with photos. Customers order from the table."],
   ["🍵", "#ebe6f8", "Tea shops", "Fast, simple menus for tea, short eats and snacks. Easy for any owner."],
   ["🥐", "#eef5d6", "Bakeries & sweet shops", "Put cakes, pastries and sweets on a beautiful, photo-first menu."],
   ["🥤", "#f8e3f0", "Juice bars & ice cream", "Seasonal items, sizes and prices changed in seconds."],
@@ -66,7 +94,7 @@ export default function Home() {
           <div>
             <h1>Your menu,<br />one <span className="sp-hl">scan</span> away.</h1>
             <p className="lead">
-              A digital QR menu for restaurants, cafés, coffee shops and tea shops. Customers read it in Tamil, English or Sinhala and order straight from the table. You stay in control of every price and photo.
+              A digital QR menu for restaurants, cafes, coffee shops and tea shops. Customers read it in Tamil, English or Sinhala and order straight from the table. You stay in control of every price and photo.
             </p>
             <div className="sp-cta">
               <a className="sp-btn green lg" href="#cta">Start free trial</a>
@@ -74,13 +102,13 @@ export default function Home() {
             </div>
             <div className="sp-note"><b>30 days free</b><i />No app to install<i />Cash friendly</div>
           </div>
-          <Parallax offset={40}><div className="phone-stage">
+          <Parallax offset={40}><HeroStage3D>
             <div className="qr-float"><QrArt /></div>
             <PhoneDemo />
             <div className="phone-chip c1"><i>✓</i>Order confirmed</div>
             <div className="phone-chip c2"><i>☕</i>Table 4 · 2 items</div>
             <div className="phone-chip c3"><i>Rs</i>Cash received</div>
-          </div></Parallax>
+          </HeroStage3D></Parallax>
         </div>
       </section>
 
@@ -93,7 +121,7 @@ export default function Home() {
           <Reveal className="sp-center">
             <span className="sp-eyebrow">Features</span>
             <h2>Everything a shop needs.<br />Nothing it doesn&apos;t.</h2>
-            <p className="sub">Simple enough for a small tea shop on day one. Solid enough to run a busy restaurant or café.</p>
+            <p className="sub">Simple enough for a small tea shop on day one. Solid enough to run a busy restaurant or cafe.</p>
           </Reveal>
           <div className="sp-bento">
             <Reveal className="sp-card s3 mint">
@@ -143,7 +171,7 @@ export default function Home() {
           <Reveal className="sp-center">
             <span className="sp-eyebrow">Made for you</span>
             <h2>Whatever you serve,<br />your menu fits.</h2>
-            <p className="sub">Restaurants, cafés, coffee shops, tea shops and more. Same easy dashboard, your own colours, your own menu.</p>
+            <p className="sub">Restaurants, cafes, coffee shops, tea shops and more. Same easy dashboard, your own colours, your own menu.</p>
           </Reveal>
           <div className="sp-for">
             {FOR.map(([ic, bg, t, d], i) => (
@@ -177,7 +205,17 @@ export default function Home() {
           </Reveal>
           <div className="sp-steps">
             {STEPS.map(([n, t, d], i) => (
-              <Reveal key={n} delay={i * 0.1}><div className="sp-step"><div className="n">{n}</div><h3>{t}</h3><p>{d}</p></div></Reveal>
+              <Reveal key={n} delay={i * 0.1}>
+                <div className={`sp-step step-${i + 1}`}>
+                  <div className="sp-step-head">
+                    <div className="n">{n}</div>
+                    <span className="sp-step-ic"><StepIcon index={i} /></span>
+                  </div>
+                  <h3>{t}</h3>
+                  <p>{d}</p>
+                  <div className="sp-step-bar" aria-hidden><i style={{ width: `${((i + 1) / 3) * 100}%` }} /></div>
+                </div>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -186,10 +224,10 @@ export default function Home() {
       <section className="sp-wrap" style={{ paddingBottom: 40 }}>
         <Reveal>
           <div className="sp-stats">
-            <div className="sp-stat"><CountUp to={3} /><span>Languages</span></div>
-            <div className="sp-stat"><CountUp to={0} suffix=" apps" /><span>To install</span></div>
-            <div className="sp-stat"><CountUp to={30} suffix=" days" /><span>Free trial</span></div>
-            <div className="sp-stat"><CountUp to={100} suffix="%" /><span>Menu under your control</span></div>
+            <div className="sp-stat mint"><i className="sp-stat-dot" aria-hidden /><CountUp to={3} /><span>Languages</span></div>
+            <div className="sp-stat"><i className="sp-stat-dot" aria-hidden /><CountUp to={0} suffix=" apps" /><span>To install</span></div>
+            <div className="sp-stat sky"><i className="sp-stat-dot" aria-hidden /><CountUp to={30} suffix=" days" /><span>Free trial</span></div>
+            <div className="sp-stat dark"><i className="sp-stat-dot" aria-hidden /><CountUp to={100} suffix="%" /><span>Menu under your control</span></div>
           </div>
         </Reveal>
       </section>

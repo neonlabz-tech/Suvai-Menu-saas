@@ -56,6 +56,7 @@ const categorySchema = new Schema(
   {
     restaurantId: { type: Schema.Types.ObjectId, ref: "Restaurant", required: true, index: true },
     name: L,
+    imageUrl: { type: String, default: "" },
     order: { type: Number, default: 0 },
   },
   { timestamps: true }
@@ -124,6 +125,7 @@ export const Restaurant = mongoose.models.Restaurant || mongoose.model("Restaura
 // In dev, hot reload can keep an older cached User model that does not know the reset-token fields yet.
 if (mongoose.models.User && !mongoose.models.User.schema.path("resetTokenHash")) delete (mongoose.models as any).User;
 export const User = mongoose.models.User || mongoose.model("User", userSchema);
+if (mongoose.models.Category && !mongoose.models.Category.schema.path("imageUrl")) delete (mongoose.models as any).Category;
 export const Category = mongoose.models.Category || mongoose.model("Category", categorySchema);
 export const Item = mongoose.models.Item || mongoose.model("Item", itemSchema);
 

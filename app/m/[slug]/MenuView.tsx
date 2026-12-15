@@ -46,8 +46,6 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
   const [cat, setCat] = useState("all");
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [open, setOpen] = useState(false);
-  const [custName, setCustName] = useState("");
-  const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [orderErr, setOrderErr] = useState("");
   const [lastOrder, setLastOrder] = useState("");
@@ -79,7 +77,46 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
   }, [r.slug]);
   useEffect(() => {
     if (!orderToken) return;
-    try { setLastOrder(localStorage.getItem(`sm-order-${orderToken}`) || ""); } catch {}
+    let active = true;
+    async function syncLastOrder() {
+      let saved = "";
+      try { saved = localStorage.getItem(`sm-order-${orderToken}`) || ""; } catch {}
+      if (!saved) {
+        if (active) setLastOrder("");
+        return;
+      }
+      try {
+        const res = await fetch(`/api/public/orders/${saved}`, { cache: "no-store" });
+        if (!active) return;
+        if (res.status === 404) {
+          try { localStorage.removeItem(`sm-order-${orderToken}`); } catch {}
+          setLastOrder("");
+          return;
+        }
+        if (res.ok) {
+          const d = await res.json();
+          const st = d?.order?.status;
+          if (st === "cancelled" || st === "rejected") {
+            try { localStorage.removeItem(`sm-order-${orderToken}`); } catch {}
+            setLastOrder("");
+            return;
+          }
+        }
+        setLastOrder(saved);
+      } catch {
+        if (active) setLastOrder(saved);
+      }
+    }
+    syncLastOrder();
+    const t = setInterval(syncLastOrder, 6000);
+    window.addEventListener("pageshow", syncLastOrder);
+    window.addEventListener("focus", syncLastOrder);
+    return () => {
+      active = false;
+      clearInterval(t);
+      window.removeEventListener("pageshow", syncLastOrder);
+      window.removeEventListener("focus", syncLastOrder);
+    };
   }, [orderToken]);
   useEffect(() => { try { setFav(JSON.parse(localStorage.getItem(`sm-fav-${r.slug}`) || "[]")); } catch {} }, [r.slug]);
   const toggleFav = (id: string) => setFav((f) => {
@@ -124,7 +161,7 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
     const res = await fetch("/api/public/orders", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: orderToken, name: custName, note, items: picked.map((i) => ({ id: i.id, qty: picks[i.id] })) }),
+      body: JSON.stringify({ token: orderToken, items: picked.map((i) => ({ id: i.id, qty: picks[i.id] })) }),
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { setSending(false); return setOrderErr(d.error || "Could not place the order"); }
@@ -132,56 +169,114 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
     window.location.href = `/o/${d.orderId}`;
   }
 
-  const orderModal = open ? (
-<div className="modal-back" onClick={() => setOpen(false)}>
-          <div className="modal stack" onClick={(e) => e.stopPropagation()}>
-            <div className="row spread">
-              <h2 style={{ margin: 0 }}>{orderToken ? t.yourOrder : t.myPicks}{table > 0 ? ` · ${t.table} ${table}` : ""}</h2>
-              <button className="btn small ghost" onClick={() => setOpen(false)}>x</button>
+  const canOrder = Boolean(orderToken);
+  const orderModal = canOrder && open ? (
+    <div className="modal-back" onClick={() => setOpen(false)}>
+      <div className="modal stack rf-order-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="rf-om-head">
+          <div className="rf-om-title">
+            <span className="rf-om-ic" aria-hidden>
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 9h16M6 9v9M18 9v9M9 14h6M10 14v4M14 14v4M5 6l1-2h12l1 2" />
+              </svg>
+            </span>
+            <div>
+              <h2>{orderToken ? t.yourOrder : t.myPicks}</h2>
+              {table > 0 && <small>{t.table} {table}</small>}
             </div>
-            {picked.length === 0 ? (
-              <div className="rf-empty" style={{ padding: "22px 0" }}>
-                <span>🛒</span>
-                <b>Cart is empty</b>
-                <p style={{ marginTop: 4 }}>{t.pickHint}</p>
-              </div>
-            ) : (
-              <>
-                {picked.map((i) => (
-                  <div className="row spread" key={i.id} style={{ flexWrap: "nowrap" }}>
-                    <span style={{ fontSize: "1.05rem" }}>{picks[i.id]} x {pick(i.name, lang)}</span>
-                    <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
-                      <b>{rs(i.price * picks[i.id])}</b>
-                      <button
-                        type="button"
-                        className="btn small danger"
-                        aria-label={`Remove ${pick(i.name, lang)}`}
-                        onClick={() => setPicks((p) => {
-                          const n = { ...p };
-                          delete n[i.id];
-                          return n;
-                        })}
-                      >✕</button>
-                    </div>
-                  </div>
-                ))}
-                <div className="row spread" style={{ borderTop: "1px solid var(--line)", paddingTop: 10, fontSize: "1.2rem" }}>
-                  <b>{t.total}</b><b className="price">{rs(total)}</b>
-                </div>
-                {orderToken && (
-                  <>
-                    <input className="input" placeholder={t.yourName} value={custName} maxLength={40} onChange={(e) => setCustName(e.target.value)} />
-                    <input className="input" placeholder={t.note} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
-                    <div className="muted" style={{ textAlign: "center" }}>{t.cashOnly}</div>
-                    {orderErr && <div className="err">{orderErr}</div>}
-                    <button className="btn" disabled={sending} onClick={placeOrder}>{sending ? t.sending : t.placeOrder}</button>
-                  </>
-                )}
-                <button className="btn ghost" onClick={() => { setPicks({}); setOpen(false); }}>{t.clear}</button>
-              </>
-            )}
           </div>
+          <button type="button" className="rf-om-close" onClick={() => setOpen(false)} aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
         </div>
+
+        {picked.length === 0 ? (
+          <div className="rf-empty" style={{ padding: "22px 0" }}>
+            <span>🛒</span>
+            <b>Cart is empty</b>
+            <p style={{ marginTop: 4 }}>{t.pickHint}</p>
+          </div>
+        ) : (
+          <>
+            <div className="rf-modal-list">
+              {picked.map((i) => (
+                <div className="rf-om-item" key={i.id}>
+                  {i.imageUrl ? <img src={i.imageUrl} alt="" /> : <span className="ph">🍽️</span>}
+                  <div className="grow">
+                    <b>{pick(i.name, lang)}</b>
+                    <span className="rf-price">{rs(i.price * picks[i.id])}</span>
+                  </div>
+                  <div className="rf-om-ctrl">
+                    <span className="rf-stepper">
+                      <button type="button" onClick={() => bump(i.id, -1)} aria-label="less">−</button>
+                      <b>{picks[i.id]}</b>
+                      <button type="button" onClick={() => bump(i.id, 1)} aria-label="more">+</button>
+                    </span>
+                    <span className="rf-om-sep" aria-hidden />
+                    <button
+                      type="button"
+                      className="rf-om-trash"
+                      aria-label={`Remove ${pick(i.name, lang)}`}
+                      onClick={() => setPicks((p) => {
+                        const n = { ...p };
+                        delete n[i.id];
+                        return n;
+                      })}
+                    >
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 6h18" />
+                        <path d="M8 6V4h8v2" />
+                        <path d="M6 6l1 14h10l1-14" />
+                        <path d="M10 11v5M14 11v5" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="rf-om-divider" />
+
+            <div className="rf-om-total">
+              <b>{t.total}</b>
+              <strong>{rs(total)}</strong>
+            </div>
+
+            {orderToken && (
+              <div className="rf-om-cash-wrap">
+                <span className="rf-om-cash">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <rect x="2" y="6" width="20" height="12" rx="2.5" />
+                    <circle cx="12" cy="12" r="2.5" />
+                    <path d="M6 12h.01M18 12h.01" />
+                  </svg>
+                  {t.cashOnly}
+                </span>
+              </div>
+            )}
+
+            {orderToken && orderErr && <div className="err">{orderErr}</div>}
+
+            <div className="rf-om-actions">
+              <button type="button" className="rf-om-clear" disabled={sending} onClick={() => { setPicks({}); setOpen(false); }}>
+                {t.clear}
+              </button>
+              {orderToken && (
+                <button type="button" className="rf-om-submit" disabled={sending} onClick={placeOrder}>
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M5 10h14l-1.5 9h-11Z" />
+                    <path d="M8 10l3-5M16 10l-3-5" />
+                  </svg>
+                  {sending ? t.sending : t.placeOrder}
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
   ) : null;
 
   const cartBar = count > 0 && !open && (
@@ -215,7 +310,7 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
       const card = btn.closest("article");
       const img = card?.querySelector("img") as HTMLImageElement | null;
       const from = (img || btn).getBoundingClientRect();
-      const targets = [".rf-order-h", ".rf-bar button", ".rf-cart"].map((s) => document.querySelector(s) as HTMLElement | null);
+      const targets = [".rf-cart", ".rf-bar button"].map((s) => document.querySelector(s) as HTMLElement | null);
       const target = targets.find((el) => el && el.getBoundingClientRect().width > 0);
       if (!target) return;
       const to = target.getBoundingClientRect();
@@ -233,7 +328,7 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
       a.onfinish = () => { ghost.remove(); target.classList.remove("rf-bump"); void target.offsetWidth; target.classList.add("rf-bump"); };
     } catch {}
   };
-  const addBtn = (i: { id: string; available: boolean; imageUrl?: string }, round = false) => !i.available ? null : picks[i.id] > 0 ? (
+  const addBtn = (i: { id: string; available: boolean; imageUrl?: string }, round = false) => !canOrder || !i.available ? null : picks[i.id] > 0 ? (
     <span className="qty">
       <button onClick={() => bump(i.id, -1)} aria-label="less">-</button><b>{picks[i.id]}</b><button onClick={() => bump(i.id, 1)} aria-label="more">+</button>
     </span>
@@ -265,10 +360,12 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
                 {langs.map((l) => <option key={l} value={l}>{LANG_LABEL[l]}</option>)}
               </select>
             )}
-            <button className="rf-cart" onClick={() => setOpen(true)} aria-label="Cart">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.6 12.400a2 2 0 0 0 2 1.600h7.800a2 2 0 0 0 2-1.500L21 7H6" /></svg>
-              {count > 0 && <em key={count}>{count}</em>}
-            </button>
+            {canOrder && (
+              <button className={`rf-cart ${count > 0 ? "has-items" : ""}`} onClick={() => setOpen(true)} aria-label="Cart" title={t.yourOrder}>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.6 12.400a2 2 0 0 0 2 1.600h7.800a2 2 0 0 0 2-1.500L21 7H6" /></svg>
+                {count > 0 && <em key={count}>{count}</em>}
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -320,26 +417,43 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
               ))}
             </div>
 
-            {showPop && (
-              <section className="rf-sec">
-                <h2 className="rf-h"><span>🔥</span>{t.mostOrdered}</h2>
-                <div className="rf-pops">
-                  {menu.popular.map((i, n) => (
-                    <article className={`rf-pop ${i.available ? "" : "sold"}`} key={i.id} style={{ ["--d" as any]: `${n * 70}ms` }}>
-                      <div className="rf-pop-img">
-                        {i.imageUrl ? <img src={i.imageUrl} alt={pick(i.name, lang)} loading="lazy" /> : <span>🍽️</span>}
-                        {n === 0 && <em className="rf-tag">🔥 {t.popularTag}</em>}
-                      </div>
-                      <div className="rf-pop-body">
-                        <h3>{pick(i.name, lang)}</h3>
-                        {pick(i.description, lang) && <p>{pick(i.description, lang)}</p>}
-                        <div className="rf-row"><span className="rf-price">{rs(i.price)}</span>{addBtn(i, true)}</div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </section>
-            )}
+            {showPop && (() => {
+              const unit =
+                menu.popular.length < 4
+                  ? Array.from({ length: Math.ceil(4 / menu.popular.length) }, () => menu.popular).flat()
+                  : menu.popular;
+              const loopItems = [...unit, ...unit];
+              const topId = menu.popular[0]?.id;
+              return (
+                <section className="rf-sec">
+                  <h2 className="rf-h">{t.mostOrdered}</h2>
+                  <div className="rf-pops">
+                    <div
+                      className="rf-pops-track"
+                      style={{ ["--pops-dur" as any]: `${Math.max(16, unit.length * 4.5)}s` }}
+                    >
+                      {loopItems.map((i, idx) => (
+                        <article
+                          className={`rf-pop ${i.available ? "" : "sold"}`}
+                          key={`${i.id}-${idx}`}
+                          aria-hidden={idx >= unit.length || undefined}
+                        >
+                          <div className="rf-pop-img">
+                            {i.imageUrl ? <img src={i.imageUrl} alt={pick(i.name, lang)} loading="lazy" /> : <span>🍽️</span>}
+                            {i.id === topId && <em className="rf-tag">{t.popularTag}</em>}
+                          </div>
+                          <div className="rf-pop-body">
+                            <h3>{pick(i.name, lang)}</h3>
+                            {pick(i.description, lang) && <p>{pick(i.description, lang)}</p>}
+                            <div className="rf-row"><span className="rf-price">{rs(i.price)}</span>{addBtn(i, true)}</div>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </div>
+                </section>
+              );
+            })()}
 
             <section className="rf-sec">
               <h2 className="rf-h bar">{showPop ? "All Items" : heading}<small>{flat.length} {t.dishes}</small></h2>
@@ -362,34 +476,15 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
               </div>
             </section>
           </main>
-
-          <aside className="rf-side">
-            <div className="rf-order">
-              <div className="rf-order-h"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.6 12.400a2 2 0 0 0 2 1.600h7.800a2 2 0 0 0 2-1.500L21 7H6" /></svg>{orderToken ? t.yourOrder : t.myPicks} ({count})</div>
-              <div className="rf-order-b">
-                {picked.length === 0 && <div className="rf-empty"><span>🍽️</span><p>{t.pickHint}</p></div>}
-                {picked.map((i) => (
-                  <div className="rf-line" key={i.id}>
-                    {i.imageUrl ? <img src={i.imageUrl} alt="" /> : <span className="ph">🍽️</span>}
-                    <div className="grow"><b>{pick(i.name, lang)}</b><span className="rf-price">{rs(i.price)}</span></div>
-                    <span className="rf-stepper"><button onClick={() => bump(i.id, -1)} aria-label="less">−</button><b>{picks[i.id]}</b><button onClick={() => bump(i.id, 1)} aria-label="more">+</button></span>
-                    <button className="rf-trash" onClick={() => setPicks((p) => ({ ...p, [i.id]: 0 }))} aria-label="Remove"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg></button>
-                  </div>
-                ))}
-                <div className="rf-sum"><span>{t.total}</span><b key={total}>{rs(total)}</b></div>
-                <button className="rf-place" disabled={count === 0} onClick={() => setOpen(true)}>{orderToken ? t.placeOrder : t.showStaff} →</button>
-              </div>
-            </div>
-          </aside>
         </div>
       </div>
 
       <footer className="rf-powered">{t.poweredBy} <img src="/suvai-logo-dark.png" alt="Suvai Menu" /></footer>
 
-      {count > 0 && !open && (
+      {canOrder && count > 0 && !open && (
         <div className="rf-bar">
           <button onClick={() => setOpen(true)}>
-            <span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.6 12.400a2 2 0 0 0 2 1.600h7.800a2 2 0 0 0 2-1.500L21 7H6" /></svg>{orderToken ? t.viewOrder : t.myPicks} ({count})</span>
+            <span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.6 12.400a2 2 0 0 0 2 1.600h7.800a2 2 0 0 0 2-1.500L21 7H6" /></svg>{t.viewOrder} ({count})</span>
             <b>{rs(total)} →</b>
           </button>
         </div>

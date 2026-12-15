@@ -29,6 +29,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const nav = [
     { href: "/admin", label: "Menu", icon: "menu" },
     ...(r.orderingEnabled ? [{ href: "/admin/orders", label: "Orders", icon: "orders" }] : []),
+    { href: "/admin/finance", label: "Finance", icon: "finance" },
     { href: "/admin/qr", label: "QR codes", icon: "qr" },
     { href: "/admin/settings", label: "Settings", icon: "settings" },
   ];

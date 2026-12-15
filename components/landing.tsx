@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { motion, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useMotionValue, useScroll, useSpring, useTransform } from "framer-motion";
 import Lenis from "lenis";
 
 /** Fades + lifts a block into view as it scrolls on screen (Framer Motion). */
@@ -84,7 +84,7 @@ export function CountUp({ to, suffix = "" }: { to: number; suffix?: string }) {
 
 type L = "en" | "ta" | "si";
 const DEMO: Record<L, { shop: string; sub: string; items: [string, string, string, string][]; cart: string; view: string }> = {
-  en: { shop: "Suvai Café", sub: "Table 4", cart: "2 items", view: "Place order →",
+  en: { shop: "Suvai Cafe", sub: "Table 4", cart: "2 items", view: "Place order →",
     items: [["☕", "Cappuccino", "Hot, creamy", "Rs. 480"], ["🍵", "Milk Tea", "Hot, sweet", "Rs. 120"], ["🍚", "Egg Kottu", "Spicy", "Rs. 650"], ["🥤", "Faluda", "Cold", "Rs. 420"]] },
   ta: { shop: "சுவை கஃபே", sub: "மேசை 4", cart: "2 பொருட்கள்", view: "ஆர்டர் செய் →",
     items: [["☕", "கப்புச்சினோ", "சூடு, கிரீமி", "ரூ. 480"], ["🍵", "பால் தேநீர்", "சூடு, இனிப்பு", "ரூ. 120"], ["🍚", "முட்டை கொத்து", "காரம்", "ரூ. 650"], ["🥤", "பலூடா", "குளிர்", "ரூ. 420"]] },
@@ -92,6 +92,33 @@ const DEMO: Record<L, { shop: string; sub: string; items: [string, string, strin
     items: [["☕", "කැපුචිනෝ", "උණුසුම්, ක්‍රීමි", "රු. 480"], ["🍵", "කිරි තේ", "උණුසුම්, පැණි", "රු. 120"], ["🍚", "බිත්තර කොත්තු", "කුළුබඩු", "රු. 650"], ["🥤", "ෆලූඩා", "සීතල", "රු. 420"]] },
 };
 const COLORS = ["#0e9f6e", "#2f6db5", "#1f4d3a", "#e5384f", "#6b5bd6"];
+
+/** Interactive 3D tilt container for the hero phone stage. */
+export function HeroStage3D({ children }: { children: React.ReactNode }) {
+  const rawX = useMotionValue(0);
+  const rawY = useMotionValue(0);
+  const rotateX = useSpring(useTransform(rawY, [-0.5, 0.5], [9, -9]), { stiffness: 130, damping: 18 });
+  const rotateY = useSpring(useTransform(rawX, [-0.5, 0.5], [-11, 11]), { stiffness: 130, damping: 18 });
+
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    rawX.set((e.clientX - r.left) / r.width - 0.5);
+    rawY.set((e.clientY - r.top) / r.height - 0.5);
+  };
+  const onLeave = () => {
+    rawX.set(0);
+    rawY.set(0);
+  };
+
+  return (
+    <div className="phone-stage" onPointerMove={onMove} onPointerLeave={onLeave}>
+      <motion.div className="phone-stage-3d" style={{ rotateX, rotateY }}>
+        {children}
+      </motion.div>
+    </div>
+  );
+}
 
 /** Interactive phone: switch language and shop colour live. */
 export function PhoneDemo({ initial = "en" }: { initial?: L }) {
@@ -153,21 +180,24 @@ export function ShowcasePhone({ children }: { children?: React.ReactNode }) {
           {COLORS.map((c) => <button key={c} className={c === color ? "on" : ""} style={{ background: c }} onClick={() => setColor(c)} aria-label={c} />)}
         </div>
       </div>
-      <div className="phone" style={{ ["--brand" as any]: color }}>
-        <div className="phone-screen">
-          <div className="ph-head" style={{ background: `linear-gradient(150deg, ${color}, color-mix(in srgb, ${color} 45%, #0b2018))`, transition: "background .5s" }}>
-            <b>{d.shop}</b><small>{d.sub}</small>
+      <div className="phone-3d" style={{ ["--brand" as any]: color }}>
+        <div className="phone-glow" aria-hidden />
+        <div className="phone">
+          <div className="phone-screen">
+            <div className="ph-head" style={{ background: `linear-gradient(150deg, ${color}, color-mix(in srgb, ${color} 45%, #0b2018))`, transition: "background .5s" }}>
+              <b>{d.shop}</b><small>{d.sub}</small>
+            </div>
+            <div className="ph-list" key={lang}>
+              {d.items.map(([e, n, s, p], i) => (
+                <div className="ph-item" key={n} style={{ animationDelay: `${i * 70}ms` }}>
+                  <div className="pic">{e}</div>
+                  <div><b>{n}</b><small>{s}</small></div>
+                  <span className="pr" style={{ color }}>{p}</span>
+                </div>
+              ))}
+            </div>
+            <div className="ph-cart" style={{ background: `linear-gradient(120deg, ${color}, color-mix(in srgb, ${color} 55%, #147450))`, transition: "background .5s" }}><span>{d.cart}</span><span>{d.view}</span></div>
           </div>
-          <div className="ph-list" key={lang}>
-            {d.items.map(([e, n, s, p], i) => (
-              <div className="ph-item" key={n} style={{ animationDelay: `${i * 70}ms` }}>
-                <div className="pic">{e}</div>
-                <div><b>{n}</b><small>{s}</small></div>
-                <span className="pr" style={{ color }}>{p}</span>
-              </div>
-            ))}
-          </div>
-          <div className="ph-cart" style={{ background: `linear-gradient(120deg, ${color}, color-mix(in srgb, ${color} 55%, #147450))`, transition: "background .5s" }}><span>{d.cart}</span><span>{d.view}</span></div>
         </div>
       </div>
     </>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
-import { Order } from "@/lib/models";
+import { Item, Order } from "@/lib/models";
 import { requireAdmin } from "@/lib/auth";
 import { ACTIVE } from "@/lib/orders";
 
@@ -30,6 +31,10 @@ export async function GET(req: NextRequest) {
     const from = new Date(`${date}T00:00:00+05:30`);
     if (!isNaN(+from)) histRange = { $gte: from, $lt: new Date(+from + 86400000) };
   }
+  const activeFilter = {
+    restaurantId: rid,
+    $or: [{ status: { $in: ACTIVE } }, { status: "served", paymentStatus: "unpaid" }],
+  };
   const filter: any =
     view === "history"
       ? {
@@ -39,22 +44,46 @@ export async function GET(req: NextRequest) {
         }
       : view === "today"
       ? { restaurantId: rid, createdAt: { $gte: startOfDay } }
-      : {
-          restaurantId: rid,
-          $or: [{ status: { $in: ACTIVE } }, { status: "served", paymentStatus: "unpaid" }],
-        };
-  const orders = await Order.find(filter).sort({ createdAt: view === "active" ? 1 : -1 }).limit(200).lean<any[]>();
+      : activeFilter;
 
-  const paid = await Order.aggregate([
-    { $match: { restaurantId: new (await import("mongoose")).default.Types.ObjectId(rid), paymentStatus: "paid_cash", paidAt: { $gte: startOfDay } } },
-    { $group: { _id: null, total: { $sum: "$total" }, n: { $sum: 1 } } },
+  const [orders, paid, openCount] = await Promise.all([
+    Order.find(filter).sort({ createdAt: view === "active" ? 1 : -1 }).limit(200).lean<any[]>(),
+    Order.aggregate([
+      { $match: { restaurantId: new mongoose.Types.ObjectId(rid), paymentStatus: "paid_cash", paidAt: { $gte: startOfDay } } },
+      { $group: { _id: null, total: { $sum: "$total" }, n: { $sum: 1 } } },
+    ]),
+    Order.countDocuments(activeFilter),
   ]);
+
+  const itemIds = [
+    ...new Set(
+      orders.flatMap((o) =>
+        (o.items || [])
+          .map((it: any) => (it.itemId ? String(it.itemId) : ""))
+          .filter((id: string) => mongoose.isValidObjectId(id))
+      )
+    ),
+  ];
+  const itemImages = new Map<string, string>();
+  if (itemIds.length > 0) {
+    const docs = await Item.find({ _id: { $in: itemIds }, restaurantId: rid })
+      .select("imageUrl")
+      .lean<any[]>();
+    for (const doc of docs) {
+      itemImages.set(String(doc._id), doc.imageUrl || "");
+    }
+  }
 
   return NextResponse.json({
     orders: orders.map((o) => ({
       id: String(o._id),
       tableNumber: o.tableNumber,
-      items: o.items,
+      items: (o.items || []).map((it: any) => ({
+        name: it.name,
+        price: it.price,
+        qty: it.qty,
+        imageUrl: it.itemId ? itemImages.get(String(it.itemId)) || "" : "",
+      })),
       total: o.total,
       customerName: o.customerName,
       note: o.note,
@@ -63,6 +92,7 @@ export async function GET(req: NextRequest) {
       paymentStatus: o.paymentStatus,
       createdAt: o.createdAt,
     })),
+    openCount,
     historyTotal: view === "history" ? orders.filter((o) => o.paymentStatus === "paid_cash").reduce((s, o) => s + o.total, 0) : 0,
     cashToday: { total: paid[0]?.total || 0, count: paid[0]?.n || 0 },
   });

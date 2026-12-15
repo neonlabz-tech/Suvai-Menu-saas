@@ -49,8 +49,8 @@ export function SkelQr() {
 
 export function SkelOrders() {
   return (
-    <div className="grid2">
-      {[0, 1, 2, 3].map((i) => (
+    <div className="ord-list">
+      {[0, 1, 2].map((i) => (
         <div className="sk-card sk-wrap" key={i}>
           <div className="row spread"><Sk c="line sm" /><Sk c="pill" /></div>
           <Sk c="line lg" /><Sk c="line md" />
@@ -116,7 +116,6 @@ export function SkelMenu({ narrow = false }: { narrow?: boolean }) {
               ))}
             </div>
           </div>
-          <aside className="rf-side"><span className="sk" style={{ display: "block", height: 340, borderRadius: 24 }} /></aside>
         </div>
       </div>
     </div>
