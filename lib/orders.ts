@@ -6,7 +6,7 @@ export const TRANSITIONS: Record<string, { from: OrderStatus[]; to: OrderStatus 
   reject: { from: ["pending"], to: "rejected" },
   preparing: { from: ["confirmed"], to: "preparing" },
   ready: { from: ["confirmed", "preparing"], to: "ready" },
-  served: { from: ["confirmed", "preparing", "ready"], to: "served" },
+  served: { from: ["preparing", "ready"], to: "served" },
   cancel: { from: ["confirmed", "preparing", "ready"], to: "cancelled" },
 };
 

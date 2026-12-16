@@ -67,26 +67,31 @@ export async function PATCH(req: NextRequest) {
     if (!(n >= 0 && n <= 200)) return NextResponse.json({ error: "Tables must be between 0 and 200" }, { status: 400 });
     set.tableCount = n;
   }
-  if (b.languages !== undefined) {
-    const langs = Array.isArray(b.languages) ? Array.from(new Set(b.languages.filter(validLang))) : [];
-    if (!langs.length) return NextResponse.json({ error: "Keep at least one language on" }, { status: 400 });
-    set.languages = langs;
-    if (b.defaultLang === undefined) {
-      await connectDB();
-      const cur = await Restaurant.findById(a.session.restaurantId).lean<{ defaultLang: string }>();
-      if (cur && !langs.includes(cur.defaultLang as any)) set.defaultLang = langs[0];
+  try {
+    if (b.languages !== undefined) {
+      const langs = Array.isArray(b.languages) ? Array.from(new Set(b.languages.filter(validLang))) : [];
+      if (!langs.length) return NextResponse.json({ error: "Keep at least one language on" }, { status: 400 });
+      set.languages = langs;
+      if (b.defaultLang === undefined) {
+        await connectDB();
+        const cur = await Restaurant.findById(a.session.restaurantId).lean<{ defaultLang: string }>();
+        if (cur && !langs.includes(cur.defaultLang as any)) set.defaultLang = langs[0];
+      }
     }
-  }
-  if (b.defaultLang !== undefined) {
-    if (!validLang(b.defaultLang)) return NextResponse.json({ error: "Bad default language" }, { status: 400 });
-    const langs = (set.languages as string[]) || null;
-    await connectDB();
-    const allowed = langs || (await Restaurant.findById(a.session.restaurantId).lean<{ languages: string[] }>())?.languages || [];
-    if (!allowed.includes(b.defaultLang)) return NextResponse.json({ error: "Default language must be one of the enabled languages" }, { status: 400 });
-    set.defaultLang = b.defaultLang;
-  }
+    if (b.defaultLang !== undefined) {
+      if (!validLang(b.defaultLang)) return NextResponse.json({ error: "Bad default language" }, { status: 400 });
+      const langs = (set.languages as string[]) || null;
+      await connectDB();
+      const allowed = langs || (await Restaurant.findById(a.session.restaurantId).lean<{ languages: string[] }>())?.languages || [];
+      if (!allowed.includes(b.defaultLang)) return NextResponse.json({ error: "Default language must be one of the enabled languages" }, { status: 400 });
+      set.defaultLang = b.defaultLang;
+    }
 
-  await connectDB();
-  await Restaurant.updateOne({ _id: a.session.restaurantId }, { $set: set });
-  return NextResponse.json({ ok: true });
+    await connectDB();
+    await Restaurant.updateOne({ _id: a.session.restaurantId }, { $set: set });
+    return NextResponse.json({ ok: true });
+  } catch (err: any) {
+    console.error("[settings PATCH]", err);
+    return NextResponse.json({ error: err?.message || "Database error while saving settings" }, { status: 500 });
+  }
 }

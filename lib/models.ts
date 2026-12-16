@@ -27,6 +27,8 @@ const restaurantSchema = new Schema(
     closeTime: { type: String, default: "" }, // "22:00"
     whatsapp: { type: String, default: "" },
     reviewUrl: { type: String, default: "" },
+    prepMinutes: { type: Number, default: 10 },
+    kitchenVideoUrl: { type: String, default: "" },
     languages: { type: [String], default: ["ta", "en", "si"] },
     defaultLang: { type: String, default: "ta" },
     tableCount: { type: Number, default: 10 },
@@ -121,6 +123,7 @@ const orderSchema = new Schema(
 );
 orderSchema.index({ restaurantId: 1, createdAt: -1 });
 
+if (mongoose.models.Restaurant && !mongoose.models.Restaurant.schema.path("kitchenVideoUrl")) delete (mongoose.models as any).Restaurant;
 export const Restaurant = mongoose.models.Restaurant || mongoose.model("Restaurant", restaurantSchema);
 // In dev, hot reload can keep an older cached User model that does not know the reset-token fields yet.
 if (mongoose.models.User && !mongoose.models.User.schema.path("resetTokenHash")) delete (mongoose.models as any).User;

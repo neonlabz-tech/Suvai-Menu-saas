@@ -77,19 +77,7 @@ function QrCard({
           <path d="M0,0 L320,0 L320,38 C255,66 190,62 120,54 C58,47 22,50 0,58 Z" fill={`url(#${gradId})`} />
         </svg>
         <div className="qr-head-in">
-          {n > 0 ? (
-            <svg viewBox="0 0 24 24" aria-hidden>
-              <path d="M7 3v10h10" />
-              <path d="M7 11h9a2 2 0 0 1 2 2v8" />
-              <path d="M7 13v8" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 24 24" aria-hidden>
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-            </svg>
-          )}
-          <span>{label}</span>
+          <span>{r.name}</span>
         </div>
       </div>
 

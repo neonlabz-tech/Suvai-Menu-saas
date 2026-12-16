@@ -1,2 +1,2 @@
-import { SkelForm } from "@/components/Skeleton";
-export default function Loading() { return <main className="container"><SkelForm /></main>; }
+import { PageLoading } from "@/components/Skeleton";
+export default function Loading() { return <PageLoading variant="form" />; }

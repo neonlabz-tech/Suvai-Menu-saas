@@ -2,7 +2,7 @@
 const nextConfig = {
   poweredByHeader: false,
   experimental: {
-    serverComponentsExternalPackages: ["sharp", "mongoose", "bcryptjs"],
+    serverComponentsExternalPackages: ["sharp", "mongoose", "bcryptjs", "jose"],
   },
 };
 

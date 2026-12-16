@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
       : activeFilter;
 
   const [orders, paid, openCount] = await Promise.all([
-    Order.find(filter).sort({ createdAt: view === "active" ? 1 : -1 }).limit(200).lean<any[]>(),
+    Order.find(filter).sort({ createdAt: -1 }).limit(200).lean<any[]>(),
     Order.aggregate([
       { $match: { restaurantId: new mongoose.Types.ObjectId(rid), paymentStatus: "paid_cash", paidAt: { $gte: startOfDay } } },
       { $group: { _id: null, total: { $sum: "$total" }, n: { $sum: 1 } } },

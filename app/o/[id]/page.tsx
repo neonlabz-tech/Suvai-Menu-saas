@@ -1,7 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SkelMenu } from "@/components/Skeleton";
-import { UI, LANG_LABEL, pick, rs } from "@/lib/i18n";
+import { UI, pick, rs } from "@/lib/i18n";
+import LangSelect from "@/components/LangSelect";
+import { findOrdersContext, removeOrderEverywhere } from "@/lib/clientOrders";
 import type { Lang } from "@/lib/models";
 
 type Data = {
@@ -10,11 +12,11 @@ type Data = {
 };
 const ICON: Record<string, string> = { pending: "⏳", confirmed: "✅", preparing: "👨‍🍳", ready: "🛎️", served: "🍽️", rejected: "✖", cancelled: "✖" };
 const SHORT: Record<Lang, string[]> = {
-  en: ["Sent", "Confirmed", "Preparing", "Ready", "Served", "Paid"],
-  ta: ["அனுப்பியது", "உறுதி", "தயாராகிறது", "தயார்", "பரிமாறப்பட்டது", "பணம் செலுத்தியது"],
-  si: ["යැවුවා", "තහවුරු", "සූදානම් කරමින්", "සූදානම්", "පිළිගන්වා", "ගෙවා ඇත"],
+  en: ["Processing", "Confirmed", "Preparing", "Served"],
+  ta: ["செயல்பாட்டில்", "உறுதி", "தயாராகிறது", "பரிமாறப்பட்டது"],
+  si: ["සැකසෙමින්", "තහවුරු", "සූදානම් කරමින්", "පිළිගන්වා"],
 };
-const STEPS = ["pending", "confirmed", "preparing", "ready", "served", "paid"];
+const STEPS = ["pending", "confirmed", "preparing", "served"];
 
 export default function OrderStatus({ params }: { params: { id: string } }) {
   const [data, setData] = useState<Data | null>(null);
@@ -24,32 +26,37 @@ export default function OrderStatus({ params }: { params: { id: string } }) {
   const [now, setNow] = useState(Date.now());
   const [cancelling, setCancelling] = useState(false);
   const [cancelErr, setCancelErr] = useState("");
+  const [tableToken, setTableToken] = useState("");
+  const [siblingIds, setSiblingIds] = useState<string[]>([]);
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
 
+  useEffect(() => {
+    const ctx = findOrdersContext(params.id);
+    setTableToken(ctx.token);
+    setSiblingIds(ctx.ids);
+  }, [params.id]);
+
   const fetchOrder = useCallback(async () => {
-    const res = await fetch(`/api/public/orders/${params.id}`, { cache: "no-store" });
-    if (res.status === 404) { setMissing(true); return null; }
-    if (!res.ok) return null;
-    const d: Data = await res.json();
-    setData(d);
-    if (d.order.status !== "pending") setCancelErr("");
-    if (d.order.status === "cancelled" || d.order.status === "rejected") {
-      try {
-        for (let i = localStorage.length - 1; i >= 0; i--) {
-          const k = localStorage.key(i);
-          if (k && k.startsWith("sm-order-") && localStorage.getItem(k) === params.id) {
-            localStorage.removeItem(k);
-          }
-        }
-      } catch {}
+    try {
+      const res = await fetch(`/api/public/orders/${params.id}`, { cache: "no-store" });
+      if (res.status === 404) { setMissing(true); return null; }
+      if (!res.ok) return null;
+      const d: Data = await res.json();
+      setData(d);
+      if (d.order.status !== "pending") setCancelErr("");
+      if (d.order.status === "cancelled" || d.order.status === "rejected" || d.order.paymentStatus === "paid_cash") {
+        removeOrderEverywhere(params.id);
+      }
+      if (!langInit.current) {
+        langInit.current = true;
+        let l = (d.restaurant?.defaultLang || "en") as Lang;
+        try { const s = localStorage.getItem(`sm-lang-${d.restaurant?.slug}`) as Lang | null; if (s) l = s; } catch {}
+        setLang(l);
+      }
+      return d;
+    } catch {
+      return null;
     }
-    if (!langInit.current) {
-      langInit.current = true;
-      let l = (d.restaurant?.defaultLang || "en") as Lang;
-      try { const s = localStorage.getItem(`sm-lang-${d.restaurant?.slug}`) as Lang | null; if (s) l = s; } catch {}
-      setLang(l);
-    }
-    return d;
   }, [params.id]);
 
   useEffect(() => {
@@ -87,7 +94,8 @@ export default function OrderStatus({ params }: { params: { id: string } }) {
 
   const { order: o, restaurant: r } = data;
   const t = UI[lang];
-  const idx = o.status === "served" && o.paymentStatus === "paid_cash" ? 5 : STEPS.indexOf(o.status);
+  const normalizedStatus = o.status === "ready" ? "preparing" : o.status;
+  const idx = STEPS.indexOf(normalizedStatus);
   const bad = o.status === "rejected" || o.status === "cancelled";
   const total = Math.max(1, (r?.prepMinutes || 10)) * 60;
   const left = Math.max(0, total - Math.floor((now - +new Date(o.createdAt)) / 1000));
@@ -98,7 +106,7 @@ export default function OrderStatus({ params }: { params: { id: string } }) {
   const langs = (r?.languages || ["en"]) as Lang[];
 
   return (
-    <div className="m-wrap" style={{ ["--brand" as any]: r?.brandColor || "#0E9F6E", ...(r?.brandColor2 ? { ["--brand2" as any]: r.brandColor2 } : {}) }}>
+    <div className="m-wrap o-wrap" style={{ ["--brand" as any]: r?.brandColor || "#0E9F6E", ...(r?.brandColor2 ? { ["--brand2" as any]: r.brandColor2 } : {}) }}>
       <header className="m-head o-head">
         <div className="o-head-brand">
           {r?.logoUrl && <img className="m-logo" src={r.logoUrl} alt="" />}
@@ -108,30 +116,34 @@ export default function OrderStatus({ params }: { params: { id: string } }) {
           </div>
         </div>
         <div className="o-head-right">
-          {langs.length > 1 && (
-            <select
-              className="rf-lang o-lang"
-              value={lang}
-              onChange={(e) => {
-                const l = e.target.value as Lang;
-                setLang(l);
-                try {
-                  localStorage.setItem(`sm-lang-${r?.slug}`, l);
-                } catch {}
-              }}
-              aria-label="Language"
-            >
-              {langs.map((l) => (
-                <option key={l} value={l}>
-                  {LANG_LABEL[l]}
-                </option>
-              ))}
-            </select>
-          )}
+          <LangSelect
+            className="rf-lang o-lang"
+            langs={langs}
+            value={lang}
+            onChange={(l) => {
+              setLang(l);
+              try {
+                localStorage.setItem(`sm-lang-${r?.slug}`, l);
+              } catch {}
+            }}
+          />
         </div>
       </header>
 
       <div className="o-body">
+        {siblingIds.length > 1 && (
+          <div className="o-switcher" aria-label="Your active orders">
+            {siblingIds.map((oid, i) => (
+              <a
+                key={oid}
+                href={`/o/${oid}`}
+                className={`o-switch-pill ${oid === params.id ? "on" : ""}`}
+              >
+                Order #{i + 1}
+              </a>
+            ))}
+          </div>
+        )}
         <div className="o-left">
           <div className={`card o-status ${bad ? "bad" : ""}`}>
             {!bad && r?.kitchenVideoUrl && idx < 3 && (
@@ -163,7 +175,19 @@ export default function OrderStatus({ params }: { params: { id: string } }) {
             )}
             <div className="muted o-live"><span className="live-dot" /> {t.updating}</div>
           </div>
-          {r && <a className="btn lg" href={`/m/${r.slug}`} onClick={(e) => { e.preventDefault(); history.length > 1 ? history.back() : (window.location.href = `/m/${r.slug}`); }}>{t.orderMore}</a>}
+          {r && (
+            <a
+              className="btn lg"
+              href={tableToken ? `/t/${tableToken}` : `/m/${r.slug}`}
+              onClick={(e) => {
+                if (tableToken) return;
+                e.preventDefault();
+                history.length > 1 ? history.back() : (window.location.href = `/m/${r.slug}`);
+              }}
+            >
+              {t.orderMore}
+            </a>
+          )}
           {o.status === "pending" && (
             <button type="button" className="o-cancel-btn" onClick={handleCancel} disabled={cancelling}>
               {cancelling ? t.cancelling : t.cancelOrder}
@@ -174,20 +198,7 @@ export default function OrderStatus({ params }: { params: { id: string } }) {
 
         <div className="card o-receipt">
           <div className="o-rec-head">
-            <div className="o-rec-title">
-              <div className="o-rec-ic" aria-hidden>
-                <svg viewBox="0 0 24 24">
-                  <path d="M6 2h12v20l-3-2-3 2-3-2-3 2z" />
-                  <path d="M9 8h6M9 12h6M9 16h4" />
-                </svg>
-              </div>
-              <div>
-                <h2>{t.yourOrder}</h2>
-                <small>
-                  {o.items.reduce((s, it) => s + it.qty, 0)} {t.dishes}
-                </small>
-              </div>
-            </div>
+            <h2 className="o-rec-heading">{t.yourOrder}</h2>
             <span className="o-rec-table">
               {t.table} {o.tableNumber}
             </span>
