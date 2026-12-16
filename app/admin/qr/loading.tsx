@@ -1,2 +1,2 @@
-import { SkelHeader, SkelQr } from "@/components/Skeleton";
-export default function Loading() { return <main className="container stack"><SkelHeader /><SkelQr /></main>; }
+import { PageLoading } from "@/components/Skeleton";
+export default function Loading() { return <PageLoading variant="qr" />; }

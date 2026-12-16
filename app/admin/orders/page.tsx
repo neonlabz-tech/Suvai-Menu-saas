@@ -25,7 +25,7 @@ type O = {
 };
 
 const LABEL: Record<string, string> = {
-  pending: "New",
+  pending: "Processing",
   confirmed: "Confirmed",
   preparing: "Preparing",
   ready: "Ready",
@@ -62,6 +62,9 @@ export default function OrdersPage() {
   const [sound, setSound] = useState(false);
   const [err, setErr] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{ id: string; tableNumber: number; type: "reject" | "cancel" } | null>(null);
+  const [reason, setReason] = useState("");
+  const [busyId, setBusyId] = useState("");
   const seen = useRef<Set<string> | null>(null);
   const soundRef = useRef(false);
   const reqRef = useRef(0);
@@ -75,20 +78,24 @@ export default function OrdersPage() {
 
   const load = useCallback(async () => {
     const reqId = ++reqRef.current;
-    const res = await fetch(`/api/admin/orders?view=${view}${view === "history" && date ? `&date=${date}` : ""}`, {
-      cache: "no-store",
-    });
-    if (!res.ok || reqRef.current !== reqId) return;
-    const d = await res.json();
-    if (reqRef.current !== reqId) return;
-    const pendingIds: string[] = d.orders.filter((o: O) => o.status === "pending").map((o: O) => o.id);
-    if (seen.current && pendingIds.some((id) => !seen.current!.has(id)) && soundRef.current) playOrderBeep();
-    seen.current = new Set(pendingIds.concat([...(seen.current || [])]));
-    setOrders(d.orders);
-    setOpenCount(typeof d.openCount === "number" ? d.openCount : d.orders.length);
-    setCash(d.cashToday);
-    setHistTotal(d.historyTotal || 0);
-    setLoaded(true);
+    try {
+      const res = await fetch(`/api/admin/orders?view=${view}${view === "history" && date ? `&date=${date}` : ""}`, {
+        cache: "no-store",
+      });
+      if (!res.ok || reqRef.current !== reqId) return;
+      const d = await res.json();
+      if (reqRef.current !== reqId) return;
+      const pendingIds: string[] = d.orders.filter((o: O) => o.status === "pending").map((o: O) => o.id);
+      if (seen.current && pendingIds.some((id) => !seen.current!.has(id)) && soundRef.current) playOrderBeep();
+      seen.current = new Set(pendingIds.concat([...(seen.current || [])]));
+      setOrders(d.orders);
+      setOpenCount(typeof d.openCount === "number" ? d.openCount : d.orders.length);
+      setCash(d.cashToday);
+      setHistTotal(d.historyTotal || 0);
+      setLoaded(true);
+    } catch {
+      // Ignore transient network errors during background polling; next interval retries.
+    }
   }, [view, date]);
 
   useEffect(() => {
@@ -97,15 +104,41 @@ export default function OrdersPage() {
     return () => clearInterval(t);
   }, [load]);
 
-  async function act(id: string, action: string, reason?: string) {
+  async function act(id: string, action: string, reasonText?: string) {
     setErr("");
-    const res = await fetch(`/api/admin/orders/${id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action, reason }),
-    });
-    if (!res.ok) setErr((await res.json().catch(() => ({}))).error || "Failed");
-    load();
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/admin/orders/${id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action, reason: reasonText }),
+      });
+      if (!res.ok) {
+        const raw = await res.text().catch(() => "");
+        let msg = "";
+        try {
+          msg = JSON.parse(raw)?.error || "";
+        } catch {
+          const clean = raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+          if (clean) msg = clean.slice(0, 140);
+        }
+        setErr(msg || `Failed (${res.status})`);
+      }
+      await load();
+    } catch {
+      setErr("Network error while updating order");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function confirmPendingAction(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pendingAction) return;
+    const { id, type } = pendingAction;
+    const note = type === "reject" ? reason.trim() : undefined;
+    setPendingAction(null);
+    await act(id, type, note);
   }
 
   function switchView(next: "active" | "today" | "history") {
@@ -119,58 +152,46 @@ export default function OrdersPage() {
   return (
     <main className="container stack">
       <div className="ord-head">
-        <div className="ord-banner">
-          <div className="ord-banner-ic" aria-hidden>
-            <svg viewBox="0 0 24 24">
-              <circle cx="6.5" cy="17.5" r="2.5" />
-              <circle cx="17.5" cy="17.5" r="2.5" />
-              <path d="M9 17.5h6M14 7h3l2.5 5.5H15V7z" />
-              <path d="M5 14.5l2.5-5h4.5l1.5 5" />
-              <path d="M4 9.5h4" />
-            </svg>
+        <div className="ord-title-block">
+          <div className="ord-banner-title">
+            <span className="live-dot" />
+            <h1>Live Orders</h1>
+            {pending > 0 && <span className="ord-new-pill">{pending} new</span>}
           </div>
-          <div className="ord-banner-txt">
-            <div className="ord-banner-title">
-              <span className="live-dot" />
-              <h1>Live Orders</h1>
-              {pending > 0 && <span className="badge trial">{pending} new</span>}
-            </div>
-            <div className="ord-banner-sub">
-              Updates every 4 seconds. Cash received today: <b>{rs(cash.total)}</b> ({cash.count}{" "}
-              {cash.count === 1 ? "order" : "orders"})
-            </div>
+          <div className="ord-banner-sub">
+            Updates every 4 seconds · Cash today: <b>{rs(cash.total)}</b> ({cash.count}{" "}
+            {cash.count === 1 ? "order" : "orders"})
           </div>
         </div>
 
-        <div className="ord-tabs">
+        <div className="ord-head-right">
+          <div className="ord-tabs" role="tablist" aria-label="Order views">
+            <button
+              type="button"
+              className={`ord-tab ${view === "active" ? "on" : ""}`}
+              onClick={() => switchView("active")}
+            >
+              <span>Open</span>
+              {openCount > 0 && <span className="ord-count">{openCount}</span>}
+            </button>
+            <button
+              type="button"
+              className={`ord-tab ${view === "today" ? "on" : ""}`}
+              onClick={() => switchView("today")}
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              className={`ord-tab ${view === "history" ? "on" : ""}`}
+              onClick={() => switchView("history")}
+            >
+              History
+            </button>
+          </div>
           <button
             type="button"
-            className={`ord-tab ${view === "active" ? "on" : ""}`}
-            onClick={() => switchView("active")}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden>
-              <path d="M13 2L4 14h7l-1 8 9-12h-7z" />
-            </svg>
-            <span>Open</span>
-            {openCount > 0 && <span className="ord-count">{openCount}</span>}
-          </button>
-          <button
-            type="button"
-            className={`ord-tab ${view === "today" ? "on" : ""}`}
-            onClick={() => switchView("today")}
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            className={`ord-tab ${view === "history" ? "on" : ""}`}
-            onClick={() => switchView("history")}
-          >
-            History
-          </button>
-          <button
-            type="button"
-            className={`ord-tab ord-sound ${sound ? "sound-on" : ""}`}
+            className={`ord-sound ${sound ? "sound-on" : ""}`}
             aria-label={sound ? "Sound on (click to mute)" : "Turn sound on"}
             title={sound ? "Sound on" : "Turn sound on"}
             aria-pressed={sound}
@@ -334,7 +355,7 @@ export default function OrdersPage() {
               : "done";
 
           return (
-            <div className={`ord-card ${accent} ${isPending ? "pending-glow" : ""}`} key={o.id}>
+            <div className={`ord-card ${accent} ${isPending ? "is-new" : ""}`} key={o.id}>
               <div className="ord-card-top">
                 <div className="ord-meta">
                   <span className={`ord-table ${accent}`}>
@@ -386,7 +407,8 @@ export default function OrdersPage() {
                             </div>
                             <div className="ord-item-info">
                               <div className="ord-item-name">
-                                {i.qty} x {title}
+                                <span className="ord-qty">{i.qty}×</span>
+                                <span>{title}</span>
                               </div>
                             </div>
                           </div>
@@ -422,9 +444,10 @@ export default function OrdersPage() {
                         <button
                           type="button"
                           className="ord-reject-btn"
+                          disabled={busyId === o.id}
                           onClick={() => {
-                            const r = prompt("Reason (optional), for example: item finished");
-                            if (r !== null) act(o.id, "reject", r);
+                            setReason("");
+                            setPendingAction({ id: o.id, tableNumber: o.tableNumber, type: "reject" });
                           }}
                         >
                           Reject
@@ -448,20 +471,8 @@ export default function OrdersPage() {
                         </button>
                         <button
                           type="button"
-                          className={`ord-step-btn ${o.status === "preparing" ? "next" : o.status === "ready" ? "done" : ""}`}
-                          disabled={!["confirmed", "preparing"].includes(o.status)}
-                          onClick={() => act(o.id, "ready")}
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden>
-                            <circle cx="12" cy="12" r="9" />
-                            <path d="M9 12l2 2 4-4" />
-                          </svg>
-                          Ready
-                        </button>
-                        <button
-                          type="button"
-                          className={`ord-step-btn ${o.status === "ready" ? "next" : ""}`}
-                          disabled={!["confirmed", "preparing", "ready"].includes(o.status)}
+                          className={`ord-step-btn ${o.status === "preparing" || o.status === "ready" ? "next" : ""}`}
+                          disabled={!["preparing", "ready"].includes(o.status)}
                           onClick={() => act(o.id, "served")}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden>
@@ -501,7 +512,11 @@ export default function OrdersPage() {
                       <button
                         type="button"
                         className="ord-cancel-btn"
-                        onClick={() => confirm("Cancel this order?") && act(o.id, "cancel")}
+                        disabled={busyId === o.id}
+                        onClick={() => {
+                          setReason("");
+                          setPendingAction({ id: o.id, tableNumber: o.tableNumber, type: "cancel" });
+                        }}
                       >
                         <svg viewBox="0 0 24 24" aria-hidden>
                           <circle cx="12" cy="12" r="9" fill="#6b7280" stroke="none" />
@@ -516,6 +531,57 @@ export default function OrdersPage() {
             </div>
           );
         })}
+        </div>
+      )}
+
+      {pendingAction && (
+        <div className="modal-back" onClick={() => setPendingAction(null)}>
+          <form className="modal stack" onSubmit={confirmPendingAction} onClick={(e) => e.stopPropagation()}>
+            <h2>{pendingAction.type === "reject" ? "Reject order" : "Cancel order"}</h2>
+            <p className="muted">
+              Table {pendingAction.tableNumber} ·{" "}
+              {pendingAction.type === "reject"
+                ? "Add an optional reason for the customer (for example: item finished)."
+                : "This will cancel the active order."}
+            </p>
+
+            {pendingAction.type === "reject" && (
+              <>
+                <label className="field">
+                  Reason (optional)
+                  <input
+                    className="input"
+                    placeholder="e.g. Item finished"
+                    maxLength={120}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    autoFocus
+                  />
+                </label>
+                <div className="row" style={{ gap: 6 }}>
+                  {["Item finished", "Kitchen busy", "Closing soon"].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className="btn small ghost"
+                      onClick={() => setReason(preset)}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <div className="row" style={{ justifyContent: "flex-end" }}>
+              <button type="button" className="btn ghost" onClick={() => setPendingAction(null)}>
+                Keep order
+              </button>
+              <button type="submit" className="btn danger" disabled={busyId === pendingAction.id}>
+                {pendingAction.type === "reject" ? "Reject order" : "Cancel order"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </main>

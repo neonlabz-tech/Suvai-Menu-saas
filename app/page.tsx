@@ -1,5 +1,18 @@
 import Link from "next/link";
-import { BackToTop, CountUp, HeroStage3D, MobileMenu, Parallax, PhoneDemo, Reveal, ScrollBar, ShowcasePhone, SmoothScroll, StickyNav } from "@/components/landing";
+import { BackToTop, CountUp, DemoSection, FAQ_ITEMS, FaqChatbot, HeroStage3D, MobileMenu, Parallax, PhoneDemo, PricingSection, Reveal, ScrollBar, SectionLink, SiteFooter, SmoothScroll, StickyNav, WhatsAppButton } from "@/components/landing";
+import { connectDB } from "@/lib/db";
+import { Restaurant } from "@/lib/models";
+
+export const dynamic = "force-dynamic";
+
+async function getRestaurantCount(): Promise<number> {
+  try {
+    await connectDB();
+    return await Restaurant.countDocuments();
+  } catch {
+    return 0;
+  }
+}
 
 const STEPS = [
   ["01", "We set you up", "Tell us your shop name. We create your menu address and your login."],
@@ -43,13 +56,6 @@ const FOR: [string, string, string, string][] = [
   ["🥤", "#f8e3f0", "Juice bars & ice cream", "Seasonal items, sizes and prices changed in seconds."],
   ["🏨", "#e4f6ee", "Hotels & food courts", "One platform, many outlets, each with its own menu and QR codes."],
 ];
-const FAQ = [
-  ["Do my customers need to install an app?", "No. They scan the QR code with the normal phone camera and the menu opens in the browser. It works on any phone."],
-  ["Can customers order from the table?", "Yes. Every table gets its own secret QR code. Customers place the order, your staff confirm it, and the customer follows the status live. Payment stays cash."],
-  ["Can I change prices and items myself?", "Yes. Change a price, add a dish, upload a photo or hide a sold-out item from your dashboard. The menu updates the moment you save."],
-  ["Which languages are supported?", "Tamil, English and Sinhala. You choose which ones to show, and customers switch with one tap."],
-  ["Is there a free trial?", "Yes, 30 days. Contact us and we will set your shop up with you."],
-];
 
 function QrArt() {
   const cells: JSX.Element[] = [];
@@ -65,24 +71,25 @@ function QrArt() {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const restaurantCount = await getRestaurantCount();
   return (
     <div className="sp">
       <SmoothScroll />
       <ScrollBar />
       <StickyNav>
         <div className="bar">
-          <a href="#top"><img src="/suvai-logo-dark.png" alt="Suvai Menu" /></a>
+          <SectionLink to="top"><img src="/suvai-logo-dark.png" alt="Suvai Menu" /></SectionLink>
           <nav className="links">
-            <a href="#features">Features</a>
-            <a href="#for">Who it is for</a>
-            <a href="#how">How it works</a>
-            <a href="#demo">Live demo</a>
-            <a href="#faq">FAQ</a>
+            <SectionLink to="pricing">Pricing</SectionLink>
+            <SectionLink to="for">Who it is for</SectionLink>
+            <SectionLink to="how">How it works</SectionLink>
+            <SectionLink to="demo">Live demo</SectionLink>
+            <Link href="/contact">Contact</Link>
           </nav>
           <div className="right">
             <Link className="sp-btn white" href="/login">Log in</Link>
-            <a className="sp-btn green" href="#cta">Start free trial</a>
+            <Link className="sp-btn green" href="/contact?topic=trial">Start free trial</Link>
             <MobileMenu />
           </div>
         </div>
@@ -97,10 +104,10 @@ export default function Home() {
               A digital QR menu for restaurants, cafes, coffee shops and tea shops. Customers read it in Tamil, English or Sinhala and order straight from the table. You stay in control of every price and photo.
             </p>
             <div className="sp-cta">
-              <a className="sp-btn green lg" href="#cta">Start free trial</a>
-              <a className="sp-btn white lg" href="#demo">See it live</a>
+              <Link className="sp-btn green lg" href="/contact?topic=trial">Start free trial</Link>
+              <SectionLink className="sp-btn white lg" to="demo">See it live</SectionLink>
             </div>
-            <div className="sp-note"><b>30 days free</b><i />No app to install<i />Cash friendly</div>
+            <div className="sp-note"><b>30 days free</b><i />Works in any browser<i />Cash friendly</div>
           </div>
           <Parallax offset={40}><HeroStage3D>
             <div className="qr-float"><QrArt /></div>
@@ -116,57 +123,9 @@ export default function Home() {
         <div className="track">{[...SHOPS, ...SHOPS, ...SHOPS].map((s, i) => <span key={i}>{s}</span>)}</div>
       </div>
 
-      <section className="sp-sec" id="features">
-        <div className="sp-wrap">
-          <Reveal className="sp-center">
-            <span className="sp-eyebrow">Features</span>
-            <h2>Everything a shop needs.<br />Nothing it doesn&apos;t.</h2>
-            <p className="sub">Simple enough for a small tea shop on day one. Solid enough to run a busy restaurant or cafe.</p>
-          </Reveal>
-          <div className="sp-bento">
-            <Reveal className="sp-card s3 mint">
-              <h3>Scan. See. Done.</h3>
-              <p>The menu opens instantly from the QR. No app, no sign-up. Switch Tamil, English or Sinhala with one tap.</p>
-              <div className="viz">
-                <div className="v-langs"><span>தமிழ்</span><span className="on">English</span><span>සිංහල</span></div>
-                <div className="v-lines"><div>Cappuccino <b>Rs. 480</b></div><div>Milk Tea <b>Rs. 120</b></div></div>
-              </div>
-            </Reveal>
-            <Reveal className="sp-card s3" delay={0.08}>
-              <h3>Order from the table</h3>
-              <p>A secret QR on every table. Customers order, staff confirm, and the customer sees the live status.</p>
-              <div className="viz">
-                <div className="v-steps">
-                  <div className="done"><i />Sent</div><div className="done"><i />Confirmed</div><div className="done now"><i />Preparing</div><div><i />Ready</div><div><i />Served</div>
-                </div>
-              </div>
-            </Reveal>
-            <Reveal className="sp-card s2 sky">
-              <h3>Edit in seconds</h3>
-              <p>Change a price or hide a sold-out dish. It updates the moment you save.</p>
-              <div className="viz v-edit">
-                <div className="row1">Egg Kottu <span className="price">Rs. 650</span></div>
-                <div className="row1">Sold out <span className="v-toggle on" /></div>
-              </div>
-            </Reveal>
-            <Reveal className="sp-card s2 lilac" delay={0.08}>
-              <h3>Your colours, your logo</h3>
-              <p>Pick your brand colour and upload a cover photo. The menu feels like your shop.</p>
-              <div className="viz">
-                <div className="v-sw"><i style={{ background: "#17b26a" }} /><i style={{ background: "#2f6db5" }} /><i style={{ background: "#6b5bd6" }} /><i style={{ background: "#e5384f" }} /><i style={{ background: "#151a1d" }} /></div>
-                <div className="v-bar">Your shop name</div>
-              </div>
-            </Reveal>
-            <Reveal className="sp-card s2 dark" delay={0.16}>
-              <h3>Safe by design</h3>
-              <p>Every shop&apos;s data is kept separate. Table codes cannot be guessed.</p>
-              <div className="viz v-safe"><div><i />Separate data per shop</div><div><i />Secret table codes</div></div>
-            </Reveal>
-          </div>
-        </div>
-      </section>
+      <PricingSection />
 
-      <section className="sp-sec" id="for" style={{ paddingTop: 20 }}>
+      <section className="sp-sec" id="for">
         <div className="sp-wrap">
           <Reveal className="sp-center">
             <span className="sp-eyebrow">Made for you</span>
@@ -183,18 +142,11 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="sp-dark" id="demo">
-        <div className="glow" style={{ width: 420, height: 420, background: "rgba(23,178,106,.45)", left: -100, top: -80 }} />
-        <div className="glow" style={{ width: 380, height: 380, background: "rgba(80,150,230,.35)", right: -80, bottom: -90, animationDelay: "-9s" }} />
-        <div className="glow" style={{ width: 300, height: 300, background: "rgba(150,120,230,.3)", left: "40%", top: "50%", animationDelay: "-14s" }} />
-        <div className="sp-wrap">
-          <ShowcasePhone>
-            <span className="sp-eyebrow">Live demo</span>
-            <h2>Try it.<br />Tap a language.</h2>
-            <p className="sub">This is what your customers see. Switch the language, change the shop colour, and imagine your own menu in it.</p>
-          </ShowcasePhone>
-        </div>
-      </section>
+      <DemoSection>
+        <span className="sp-eyebrow">Live demo</span>
+        <h2>Try it.<br />Tap a language.</h2>
+        <p className="sub">This is what your customers see. Switch the language, change the shop colour, and imagine your own menu in it.</p>
+      </DemoSection>
 
       <section className="sp-sec" id="how">
         <div className="sp-wrap">
@@ -221,29 +173,15 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="sp-wrap" style={{ paddingBottom: 40 }}>
+      <section className="sp-wrap" style={{ paddingBottom: 92 }}>
         <Reveal>
           <div className="sp-stats">
             <div className="sp-stat mint"><i className="sp-stat-dot" aria-hidden /><CountUp to={3} /><span>Languages</span></div>
-            <div className="sp-stat"><i className="sp-stat-dot" aria-hidden /><CountUp to={0} suffix=" apps" /><span>To install</span></div>
+            <div className="sp-stat"><i className="sp-stat-dot" aria-hidden /><CountUp to={restaurantCount} /><span>Restaurants</span></div>
             <div className="sp-stat sky"><i className="sp-stat-dot" aria-hidden /><CountUp to={30} suffix=" days" /><span>Free trial</span></div>
             <div className="sp-stat dark"><i className="sp-stat-dot" aria-hidden /><CountUp to={100} suffix="%" /><span>Menu under your control</span></div>
           </div>
         </Reveal>
-      </section>
-
-      <section className="sp-sec" id="faq">
-        <div className="sp-wrap">
-          <Reveal className="sp-center">
-            <span className="sp-eyebrow">FAQ</span>
-            <h2>Questions, answered.</h2>
-          </Reveal>
-          <div className="sp-faq">
-            {FAQ.map(([q, a]) => (
-              <Reveal key={q}><details><summary>{q}</summary><p>{a}</p></details></Reveal>
-            ))}
-          </div>
-        </div>
       </section>
 
       <Reveal>
@@ -253,21 +191,18 @@ export default function Home() {
           <h2>Ready to take your<br />menu digital?</h2>
           <p>Contact us for your free 30-day trial. We will set up your shop with you.</p>
           <div className="btns">
-            <Link className="sp-btn green lg" href="/login">Restaurant login</Link>
-            <a className="sp-btn white lg" href="#demo">See it live</a>
+            <Link className="sp-btn green lg" href="/contact">Contact us</Link>
+            <Link className="sp-btn white lg" href="/login">Restaurant login</Link>
+            <SectionLink className="sp-btn white lg" to="demo">See it live</SectionLink>
           </div>
         </section>
       </Reveal>
 
       <BackToTop />
+      <WhatsAppButton />
+      <FaqChatbot items={FAQ_ITEMS} />
 
-      <footer className="sp-foot">
-        <div className="sp-wrap">
-          <div><img src="/suvai-logo-dark.png" alt="Suvai Menu" /><small>Suvai Menu · Sri Lanka</small></div>
-          <nav><a href="#features">Features</a><a href="#how">How it works</a><a href="#faq">FAQ</a><Link href="/login">Log in</Link></nav>
-          <div className="langs-line">தமிழ் · English · සිංහල</div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

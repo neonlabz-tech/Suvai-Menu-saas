@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { Sk } from "@/components/Skeleton";
+import { SkelCardGrid } from "@/components/Skeleton";
+export { SkelCardGrid };
 import { hasDuplicateCategoryName, LANG_LABEL } from "@/lib/i18n";
 import type { Lang } from "@/lib/models";
 import ImageCropModal from "./ImageCropModal";
@@ -76,23 +77,6 @@ export function DishGlyph() {
       <path d="M3 11h18M5 11a7 7 0 0 0 14 0" />
       <path d="M12 4v2M7.5 6l1 1.5M16.5 6l-1 1.5" />
     </svg>
-  );
-}
-
-export function SkelCardGrid({ label = "Loading" }: { label?: string }) {
-  return (
-    <div className="mn-cat-grid" aria-busy="true" aria-label={label}>
-      {[0, 1, 2, 3].map((i) => (
-        <div className="mn-cat-card" key={i}>
-          <Sk c="sq" />
-          <div style={{ display: "grid", placeItems: "center", gap: 8, paddingTop: 14 }}>
-            <Sk c="line md" />
-            <Sk c="line sm" />
-            <Sk c="btn-sk" />
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
 
