@@ -27,3 +27,15 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       : null,
   });
 }
+
+/** Customer cancels their own order — only allowed while still pending (before staff confirms). */
+export async function PATCH(_req: Request, { params }: { params: { id: string } }) {
+  if (!/^[A-Za-z0-9_-]{10,40}$/.test(params.id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  await connectDB();
+  const r = await Order.updateOne({ publicId: params.id, status: "pending" }, { $set: { status: "cancelled" } });
+  if (r.modifiedCount) return NextResponse.json({ ok: true });
+  const existing = await Order.findOne({ publicId: params.id }).select("status").lean<{ status: string }>();
+  if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (existing.status === "cancelled") return NextResponse.json({ ok: true });
+  return NextResponse.json({ error: "Order was already confirmed and cannot be cancelled" }, { status: 409 });
+}
