@@ -7,8 +7,13 @@ const g = globalThis as unknown as { _mongoose?: Cache };
 const cache: Cache = g._mongoose || (g._mongoose = { conn: null, promise: null });
 
 export async function connectDB() {
-  if (cache.conn) return cache.conn;
-  if (!cache.promise) {
+  if (cache.conn && mongoose.connection.readyState === 1) return cache.conn;
+  if (mongoose.connection.readyState === 0) {
+    cache.conn = null;
+    if (!cache.promise) {
+      cache.promise = mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 });
+    }
+  } else if (!cache.promise) {
     cache.promise = mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 });
   }
   try {

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { SkelForm } from "@/components/Skeleton";
+import { PageLoading } from "@/components/Skeleton";
 import { LANG_LABEL } from "@/lib/i18n";
 import type { Lang } from "@/lib/models";
 import ImageCropModal from "../ImageCropModal";
@@ -45,7 +45,7 @@ export default function SettingsPage() {
       </main>
     );
   }
-  if (!s) return <main className="container"><SkelForm /></main>;
+  if (!s) return <PageLoading variant="form" />;
 
   const set = (k: string, v: unknown) => setS({ ...s, [k]: v });
 
@@ -90,34 +90,39 @@ export default function SettingsPage() {
     setBusy(true);
     setMsg("");
     setErr("");
-    const res = await fetch("/api/admin/settings", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        name: s.name,
-        phone: s.phone,
-        address: s.address,
-        brandColor: s.brandColor,
-        brandColor2: s.brandColor2 || "",
-        logoUrl: s.logoUrl,
-        coverUrl: s.coverUrl || "",
-        tagline: s.tagline || "",
-        highlight: s.highlight || "",
-        openTime: s.openTime || "",
-        closeTime: s.closeTime || "",
-        whatsapp: s.whatsapp || "",
-        reviewUrl: s.reviewUrl || "",
-        prepMinutes: Number(s.prepMinutes) || 10,
-        kitchenVideoUrl: s.kitchenVideoUrl || "",
-        languages: s.languages,
-        defaultLang: s.defaultLang,
-        tableCount: s.tableCount,
-      }),
-    });
-    const d = await res.json().catch(() => ({}));
-    setBusy(false);
-    if (!res.ok) setErr(d.error || "Could not save");
-    else setMsg("Saved. Your menu is updated.");
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: s.name,
+          phone: s.phone,
+          address: s.address,
+          brandColor: s.brandColor,
+          brandColor2: s.brandColor2 || "",
+          logoUrl: s.logoUrl,
+          coverUrl: s.coverUrl || "",
+          tagline: s.tagline || "",
+          highlight: s.highlight || "",
+          openTime: s.openTime || "",
+          closeTime: s.closeTime || "",
+          whatsapp: s.whatsapp || "",
+          reviewUrl: s.reviewUrl || "",
+          prepMinutes: Number(s.prepMinutes) || 10,
+          kitchenVideoUrl: s.kitchenVideoUrl || "",
+          languages: s.languages,
+          defaultLang: s.defaultLang,
+          tableCount: s.tableCount,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) setErr(d.error || `Could not save (HTTP ${res.status})`);
+      else setMsg("Saved. Your menu is updated.");
+    } catch (e: any) {
+      setErr(e?.message || "Network error while saving settings");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function copyMenuUrl() {
@@ -156,11 +161,24 @@ export default function SettingsPage() {
         </header>
 
         <nav className="set-tabs" aria-label="Settings sections">
-          <a href="#sec-profile">Shop profile</a>
-          <a href="#sec-branding">Branding &amp; appearance</a>
-          <a href="#sec-hours">Menu header &amp; contact</a>
-          <a href="#sec-wait">Order wait experience</a>
-          <a href="#sec-plan">Languages, tables &amp; plan</a>
+          {[
+            ["sec-profile", "Shop profile"],
+            ["sec-branding", "Branding & appearance"],
+            ["sec-hours", "Menu header & contact"],
+            ["sec-wait", "Order wait experience"],
+            ["sec-plan", "Languages, tables & plan"],
+          ].map(([id, label]) => (
+            <a
+              key={id}
+              href="/admin/settings"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              {label}
+            </a>
+          ))}
         </nav>
 
         {msg && <div className="ok">{msg}</div>}

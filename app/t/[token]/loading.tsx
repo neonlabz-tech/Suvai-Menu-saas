@@ -1,2 +1,2 @@
-import { SkelMenu } from "@/components/Skeleton";
-export default function Loading() { return <SkelMenu />; }
+import { PageLoading } from "@/components/Skeleton";
+export default function Loading() { return <PageLoading variant="menu" />; }

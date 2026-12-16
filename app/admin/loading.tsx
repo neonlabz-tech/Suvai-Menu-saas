@@ -1,2 +1,2 @@
-import { SkelHeader, SkelList } from "@/components/Skeleton";
-export default function Loading() { return <main className="container stack"><SkelHeader /><SkelList /></main>; }
+import { PageLoading } from "@/components/Skeleton";
+export default function Loading() { return <PageLoading variant="list" />; }

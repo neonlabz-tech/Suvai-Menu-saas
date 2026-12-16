@@ -59,18 +59,38 @@ export default function LoginPage() {
           <label className="field">Email
             <input className="input" type="email" placeholder="you@restaurant.lk" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </label>
-          <label className="field">Password
-            <span className="pw">
-              <input className="input" type={show ? "text" : "password"} placeholder="Enter your password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-              <button type="button" className="eye" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} title={show ? "Hide password" : "Show password"}>
+          <div className="field">
+            <label htmlFor="login-password">Password</label>
+            <div className="pw">
+              <input
+                id="login-password"
+                className="input"
+                type={show ? "text" : "password"}
+                placeholder="Enter your password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="eye"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setShow((s) => !s);
+                }}
+                aria-label={show ? "Hide password" : "Show password"}
+                aria-pressed={show}
+                title={show ? "Hide password" : "Show password"}
+              >
                 {show ? (
-                  <svg viewBox="0 0 24 24"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 20C5 20 1 12 1 12a18.6 18.6 0 0 1 5.1-5.9M9.9 4.2A10.7 10.7 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M1 1l22 22" /><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2" /></svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 20C5 20 1 12 1 12a18.6 18.6 0 0 1 5.1-5.9M9.9 4.2A10.7 10.7 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M1 1l22 22" /><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2" /></svg>
                 ) : (
-                  <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z" /><circle cx="12" cy="12" r="3" /></svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z" /><circle cx="12" cy="12" r="3" /></svg>
                 )}
               </button>
-            </span>
-          </label>
+            </div>
+          </div>
           <div className="forgot"><a href="/forgot-password">Forgot password?</a></div>
           <button className="btn lg" style={{ width: "100%" }} disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button>
           <div className="muted" style={{ textAlign: "center" }}><a href="/">← Back to home</a></div>

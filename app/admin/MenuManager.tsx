@@ -17,10 +17,17 @@ import {
   type Item,
 } from "./menuShared";
 
-export default function MenuManager() {
-  const [cats, setCats] = useState<Cat[]>([]);
-  const [items, setItems] = useState<Item[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function MenuManager({
+  initialCats,
+  initialItems,
+}: {
+  initialCats?: Cat[];
+  initialItems?: Item[];
+}) {
+  const hasInitial = initialCats !== undefined && initialItems !== undefined;
+  const [cats, setCats] = useState<Cat[]>(initialCats ?? []);
+  const [items, setItems] = useState<Item[]>(initialItems ?? []);
+  const [loading, setLoading] = useState(!hasInitial);
   const [error, setError] = useState("");
   const [catEdit, setCatEdit] = useState<{ id?: string; name: I18n; imageUrl?: string } | null>(null);
   const [q, setQ] = useState("");
@@ -37,8 +44,8 @@ export default function MenuManager() {
   }
 
   useEffect(() => {
-    load();
-  }, []);
+    if (!hasInitial) load();
+  }, [hasInitial]);
 
   async function delCat(c: Cat) {
     const n = items.filter((i) => i.categoryId === c._id).length;

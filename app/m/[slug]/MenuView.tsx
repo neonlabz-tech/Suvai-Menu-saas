@@ -1,21 +1,12 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { LANG_LABEL, UI, pick, rs } from "@/lib/i18n";
+import { LayoutGrid } from "lucide-react";
+import { UI, pick, rs } from "@/lib/i18n";
+import { pickCategoryIcon, pickFoodIcon } from "@/lib/foodIcons";
+import LangSelect from "@/components/LangSelect";
+import { addStoredOrder, readStoredOrders, removeStoredOrder } from "@/lib/clientOrders";
 import type { Lang } from "@/lib/models";
 import type { PublicMenu } from "@/lib/publicMenu";
-
-const ICONS: [RegExp, string][] = [
-  [/tea|chai|coffee|brew|cafe|latte|தேநீர்|தேனீர்|கோப்பி|තේ|කෝපි/i, "☕"],
-  [/snack|short|bite|vadai|samosa|roll|பலகாரம்|சிற்றுண்டி|කෑම/i, "🧁"],
-  [/meal|rice|kottu|biryani|curry|lunch|dinner|சாப்பாடு|கொத்து|බත්/i, "🍛"],
-  [/burger|sandwich|bun/i, "🍔"],
-  [/pizza/i, "🍕"],
-  [/juice|drink|beverage|shake|soda|பானம்|ஜூஸ்|බීම/i, "🥤"],
-  [/dessert|cake|sweet|ice|pudding|இனிப்பு|කේක්/i, "🍰"],
-  [/noodle|pasta|fried/i, "🍜"],
-  [/breakfast|egg|hopper|string|dosa|இடியப்பம்|தோசை/i, "🍳"],
-];
-const iconFor = (name: string) => ICONS.find(([re]) => re.test(name))?.[1] || "🍽️";
 
 // Item "flies" into the cart (panel on desktop, bar/icon on phones)
 function flyToCart(from: HTMLElement, img?: string) {
@@ -38,6 +29,14 @@ function flyToCart(from: HTMLElement, img?: string) {
   } catch {}
 }
 
+type ActiveOrderSummary = {
+  id: string;
+  status: string;
+  total: number;
+  itemsCount: number;
+  label: string;
+};
+
 export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu; table: number; orderToken?: string }) {
   const r = menu.restaurant;
   const langs = r.languages as Lang[];
@@ -48,7 +47,8 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [orderErr, setOrderErr] = useState("");
-  const [lastOrder, setLastOrder] = useState("");
+  const [activeOrders, setActiveOrders] = useState<ActiveOrderSummary[]>([]);
+  const [ordersModalOpen, setOrdersModalOpen] = useState(false);
   const [sort, setSort] = useState("menu");
   const [hideSold, setHideSold] = useState(false);
   const [filt, setFilt] = useState(false);
@@ -78,46 +78,64 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
   useEffect(() => {
     if (!orderToken) return;
     let active = true;
-    async function syncLastOrder() {
-      let saved = "";
-      try { saved = localStorage.getItem(`sm-order-${orderToken}`) || ""; } catch {}
-      if (!saved) {
-        if (active) setLastOrder("");
+    async function syncActiveOrders() {
+      const savedIds = readStoredOrders(orderToken!);
+      if (!savedIds.length) {
+        if (active) setActiveOrders([]);
         return;
       }
-      try {
-        const res = await fetch(`/api/public/orders/${saved}`, { cache: "no-store" });
-        if (!active) return;
-        if (res.status === 404) {
-          try { localStorage.removeItem(`sm-order-${orderToken}`); } catch {}
-          setLastOrder("");
-          return;
-        }
-        if (res.ok) {
-          const d = await res.json();
-          const st = d?.order?.status;
-          if (st === "cancelled" || st === "rejected") {
-            try { localStorage.removeItem(`sm-order-${orderToken}`); } catch {}
-            setLastOrder("");
-            return;
+      const next: ActiveOrderSummary[] = [];
+      await Promise.all(
+        savedIds.map(async (id) => {
+          try {
+            const res = await fetch(`/api/public/orders/${id}`, { cache: "no-store" });
+            if (res.status === 404) {
+              removeStoredOrder(orderToken!, id);
+              return;
+            }
+            if (!res.ok) {
+              next.push({ id, status: "pending", total: 0, itemsCount: 0, label: "" });
+              return;
+            }
+            const d = await res.json();
+            const o = d?.order;
+            const st = o?.status;
+            const paid = o?.paymentStatus === "paid_cash";
+            if (!o || st === "cancelled" || st === "rejected" || paid) {
+              removeStoredOrder(orderToken!, id);
+              return;
+            }
+            const items = Array.isArray(o.items) ? o.items : [];
+            const itemsCount = items.reduce((s: number, it: any) => s + (Number(it.qty) || 0), 0);
+            const firstItem = items[0]?.name ? pick(items[0].name, lang) : "";
+            const label =
+              items.length > 1 && firstItem
+                ? `${firstItem} +${items.length - 1}`
+                : firstItem;
+            next.push({ id, status: st, total: Number(o.total) || 0, itemsCount, label });
+          } catch {
+            next.push({ id, status: "pending", total: 0, itemsCount: 0, label: "" });
           }
-        }
-        setLastOrder(saved);
-      } catch {
-        if (active) setLastOrder(saved);
-      }
+        })
+      );
+      if (!active) return;
+      const ordered = savedIds
+        .map((id) => next.find((x) => x.id === id))
+        .filter((x): x is ActiveOrderSummary => Boolean(x));
+      setActiveOrders(ordered);
+      if (ordered.length <= 1) setOrdersModalOpen(false);
     }
-    syncLastOrder();
-    const t = setInterval(syncLastOrder, 6000);
-    window.addEventListener("pageshow", syncLastOrder);
-    window.addEventListener("focus", syncLastOrder);
+    syncActiveOrders();
+    const t = setInterval(syncActiveOrders, 6000);
+    window.addEventListener("pageshow", syncActiveOrders);
+    window.addEventListener("focus", syncActiveOrders);
     return () => {
       active = false;
       clearInterval(t);
-      window.removeEventListener("pageshow", syncLastOrder);
-      window.removeEventListener("focus", syncLastOrder);
+      window.removeEventListener("pageshow", syncActiveOrders);
+      window.removeEventListener("focus", syncActiveOrders);
     };
-  }, [orderToken]);
+  }, [orderToken, lang]);
   useEffect(() => { try { setFav(JSON.parse(localStorage.getItem(`sm-fav-${r.slug}`) || "[]")); } catch {} }, [r.slug]);
   const toggleFav = (id: string) => setFav((f) => {
     const n = f.includes(id) ? f.filter((x) => x !== id) : [...f, id];
@@ -158,15 +176,26 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
   async function placeOrder() {
     if (!orderToken) return;
     setSending(true); setOrderErr("");
-    const res = await fetch("/api/public/orders", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: orderToken, items: picked.map((i) => ({ id: i.id, qty: picks[i.id] })) }),
-    });
-    const d = await res.json().catch(() => ({}));
-    if (!res.ok) { setSending(false); return setOrderErr(d.error || "Could not place the order"); }
-    try { localStorage.setItem(`sm-order-${orderToken}`, d.orderId); } catch {}
-    window.location.href = `/o/${d.orderId}`;
+    try {
+      const res = await fetch("/api/public/orders", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token: orderToken, items: picked.map((i) => ({ id: i.id, qty: picks[i.id] })) }),
+      });
+      const raw = await res.text().catch(() => "");
+      let d: any = {};
+      try { d = JSON.parse(raw); } catch {}
+      if (!res.ok || !d?.orderId) {
+        setSending(false);
+        const clean = !d?.error ? raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140) : "";
+        return setOrderErr(d?.error || clean || `Could not place the order (HTTP ${res.status})`);
+      }
+      addStoredOrder(orderToken, d.orderId);
+      window.location.href = `/o/${d.orderId}`;
+    } catch (e: any) {
+      setSending(false);
+      setOrderErr(e?.message || "Network error while placing order");
+    }
   }
 
   const canOrder = Boolean(orderToken);
@@ -288,6 +317,70 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
     </div>
   );
 
+  const renderTrackPill = (cls: string) => {
+    if (!orderToken || !activeOrders.length) return null;
+    if (activeOrders.length === 1) {
+      return (
+        <a className={`rf-track ${cls}`} href={`/o/${activeOrders[0].id}`}>
+          <i />
+          {t.trackOrder}
+          <span>→</span>
+        </a>
+      );
+    }
+    return (
+      <button type="button" className={`rf-track ${cls}`} onClick={() => setOrdersModalOpen(true)}>
+        <i />
+        {t.trackOrder} ({activeOrders.length})
+        <span>→</span>
+      </button>
+    );
+  };
+
+  const ordersModal = orderToken && ordersModalOpen && activeOrders.length > 1 ? (
+    <div className="modal-back" onClick={() => setOrdersModalOpen(false)}>
+      <div className="modal stack rf-order-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="rf-om-head">
+          <div className="rf-om-title">
+            <span className="rf-om-ic" aria-hidden>
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            </span>
+            <div>
+              <h2>{t.trackOrder}</h2>
+              {table > 0 && <small>{t.table} {table} · {activeOrders.length}</small>}
+            </div>
+          </div>
+          <button type="button" className="rf-om-close" onClick={() => setOrdersModalOpen(false)} aria-label="Close">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="rf-orders-list">
+          {activeOrders.map((o, idx) => {
+            const stKey = `s_${o.status === "ready" ? "preparing" : o.status}`;
+            return (
+              <a key={o.id} href={`/o/${o.id}`} className="rf-orders-row">
+                <div className="rf-orders-main">
+                  <b>#{idx + 1}{o.label ? ` · ${o.label}` : ""}</b>
+                  <small>{t[stKey] || o.status}</small>
+                </div>
+                <div className="rf-orders-right">
+                  {o.total > 0 && <span className="rf-price">{rs(o.total)}</span>}
+                  <span aria-hidden>→</span>
+                </div>
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   const flat = (() => {
     let l = visible.flatMap((c) => c.items);
     if (hideSold) l = l.filter((i) => i.available);
@@ -352,14 +445,10 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
             </div>
           )}
           <div className="rf-actions">
-            {orderToken && lastOrder && <a className="rf-track hd" href={`/o/${lastOrder}`}><i />{t.trackOrder}<span>→</span></a>}
+            {renderTrackPill("hd")}
             {r.whatsapp && <a className="rf-ic wa" href={`https://wa.me/${r.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" aria-label="WhatsApp"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.100L2 22l5-1.300A10 10 0 1 0 12 2zm5.2 14.200c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.800s.7-2 1-2.300c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.500l.8 1.900c.1.2.1.4 0 .600l-.4.600c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.600-.1l.9-1.100c.2-.3.4-.2.6-.1l1.8.9c.3.1.5.2.5.3.1.2.1.8-.1 1.300z" /></svg></a>}
             {r.phone && <a className="rf-ic" href={`tel:${r.phone.replace(/\s/g, "")}`} aria-label="Call"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M6.6 10.800a15 15 0 0 0 6.6 6.600l2.2-2.200a1 1 0 0 1 1-.2c1.1.4 2.3.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.500a1 1 0 0 1 1 1c0 1.3.2 2.5.6 3.600a1 1 0 0 1-.2 1z" /></svg></a>}
-            {langs.length > 1 && (
-              <select className="rf-lang" value={lang} onChange={(e) => chooseLang(e.target.value as Lang)} aria-label="Language">
-                {langs.map((l) => <option key={l} value={l}>{LANG_LABEL[l]}</option>)}
-              </select>
-            )}
+            <LangSelect langs={langs} value={lang} onChange={chooseLang} />
             {canOrder && (
               <button className={`rf-cart ${count > 0 ? "has-items" : ""}`} onClick={() => setOpen(true)} aria-label="Cart" title={t.yourOrder}>
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.6 12.400a2 2 0 0 0 2 1.600h7.800a2 2 0 0 0 2-1.500L21 7H6" /></svg>
@@ -375,7 +464,7 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
           {r.coverUrl ? <img src={r.coverUrl} alt="" /> : <div><b>{r.highlight || r.name}</b>{r.tagline && <span>{r.tagline}</span>}</div>}
         </div>
 
-        {orderToken && lastOrder && <a className="rf-track mb" href={`/o/${lastOrder}`}><i />{t.trackOrder}<span>→</span></a>}
+        {renderTrackPill("mb")}
         {(r.whatsapp || r.reviewUrl) && (
           <div className="rf-quick">
             {r.whatsapp && <a className="wa" href={`https://wa.me/${r.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">WhatsApp</a>}
@@ -411,10 +500,19 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
             </div>
 
             <div className="rf-cats">
-              <button className={`rf-cat ${cat === "all" ? "on" : ""}`} onClick={() => setCat("all")}><span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></svg></span>{t.all}</button>
-              {menu.categories.map((c) => (
-                <button key={c.id} className={`rf-cat ${cat === c.id ? "on" : ""}`} onClick={() => setCat(c.id)}><span>{iconFor(`${c.name.en} ${pick(c.name, lang)}`)}</span>{pick(c.name, lang)}</button>
-              ))}
+              <button className={`rf-cat ${cat === "all" ? "on" : ""}`} onClick={() => setCat("all")}>
+                <span><LayoutGrid size={21} strokeWidth={1.85} aria-hidden="true" /></span>
+                {t.all}
+              </button>
+              {menu.categories.map((c) => {
+                const CatIcon = pickCategoryIcon(c, lang);
+                return (
+                  <button key={c.id} className={`rf-cat ${cat === c.id ? "on" : ""}`} onClick={() => setCat(c.id)}>
+                    <span><CatIcon size={21} strokeWidth={1.85} aria-hidden="true" /></span>
+                    {pick(c.name, lang)}
+                  </button>
+                );
+              })}
             </div>
 
             {showPop && (() => {
@@ -432,14 +530,16 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
                       className="rf-pops-track"
                       style={{ ["--pops-dur" as any]: `${Math.max(16, unit.length * 4.5)}s` }}
                     >
-                      {loopItems.map((i, idx) => (
+                      {loopItems.map((i, idx) => {
+                        const ItemIcon = pickFoodIcon([i.name.en, i.name.ta, i.name.si, pick(i.name, lang)].filter(Boolean).join(" "));
+                        return (
                         <article
                           className={`rf-pop ${i.available ? "" : "sold"}`}
                           key={`${i.id}-${idx}`}
                           aria-hidden={idx >= unit.length || undefined}
                         >
                           <div className="rf-pop-img">
-                            {i.imageUrl ? <img src={i.imageUrl} alt={pick(i.name, lang)} loading="lazy" /> : <span>🍽️</span>}
+                            {i.imageUrl ? <img src={i.imageUrl} alt={pick(i.name, lang)} loading="lazy" /> : <span><ItemIcon size={32} strokeWidth={1.7} aria-hidden="true" /></span>}
                             {i.id === topId && <em className="rf-tag">{t.popularTag}</em>}
                           </div>
                           <div className="rf-pop-body">
@@ -448,7 +548,8 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
                             <div className="rf-row"><span className="rf-price">{rs(i.price)}</span>{addBtn(i, true)}</div>
                           </div>
                         </article>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 </section>
@@ -460,10 +561,12 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
               {menu.categories.length === 0 && <p className="m-foot">{t.empty}</p>}
               {menu.categories.length > 0 && flat.length === 0 && <p className="m-foot">{t.noResults}</p>}
               <div className="rf-items">
-                {flat.map((i, n) => (
+                {flat.map((i, n) => {
+                  const ItemIcon = pickFoodIcon([i.name.en, i.name.ta, i.name.si, pick(i.name, lang)].filter(Boolean).join(" "));
+                  return (
                   <article className={`rf-card ${i.available ? "" : "sold"}`} key={i.id} style={{ ["--d" as any]: `${Math.min(n, 12) * 45}ms` }}>
                     <div className="rf-card-img">
-                      {i.imageUrl ? <img src={i.imageUrl} alt={pick(i.name, lang)} loading="lazy" /> : <span>🍽️</span>}
+                      {i.imageUrl ? <img src={i.imageUrl} alt={pick(i.name, lang)} loading="lazy" /> : <span><ItemIcon size={30} strokeWidth={1.7} aria-hidden="true" /></span>}
                       {!i.available && <em className="rf-tag dark">{t.soldOut}</em>}
                     </div>
                     <div className="rf-card-body">
@@ -472,7 +575,8 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
                       <div className="rf-row"><span className="rf-price">{rs(i.price)}</span>{addBtn(i)}</div>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             </section>
           </main>
@@ -491,6 +595,7 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
       )}
 
       {orderModal}
+      {ordersModal}
     </div>
   );
 }
