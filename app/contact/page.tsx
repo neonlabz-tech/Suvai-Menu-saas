@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { BackToTop, FaqChatbot, MobileMenu, ScrollBar, SectionLink, SiteFooter, SmoothScroll, StickyNav, WhatsAppButton } from "@/components/landing";
+import { BackToTop, FaqChatbot, LandingNav, ScrollBar, SiteFooter, SmoothScroll, WhatsAppButton } from "@/components/landing";
 import { ContactForm } from "./ContactForm";
 
 export const metadata: Metadata = {
@@ -13,23 +12,7 @@ export default function ContactPage() {
     <div className="sp">
       <SmoothScroll />
       <ScrollBar />
-      <StickyNav>
-        <div className="bar">
-          <Link href="/"><img src="/suvai-logo-dark.png" alt="Suvai Menu" /></Link>
-          <nav className="links">
-            <SectionLink to="pricing" homePrefix="/">Pricing</SectionLink>
-            <SectionLink to="for" homePrefix="/">Who it is for</SectionLink>
-            <SectionLink to="how" homePrefix="/">How it works</SectionLink>
-            <SectionLink to="demo" homePrefix="/">Live demo</SectionLink>
-            <Link href="/contact" className="on">Contact</Link>
-          </nav>
-          <div className="right">
-            <Link className="sp-btn white" href="/login">Log in</Link>
-            <Link className="sp-btn green" href="/contact?topic=trial">Start free trial</Link>
-            <MobileMenu homePrefix="/" />
-          </div>
-        </div>
-      </StickyNav>
+      <LandingNav homePrefix="/" active="contact" />
 
       <section className="sp-contact-hero">
         <div className="sp-mesh" aria-hidden><i /><i /><i /><i /><i /></div>

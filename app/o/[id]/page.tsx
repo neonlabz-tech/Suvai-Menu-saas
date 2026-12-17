@@ -7,7 +7,16 @@ import { findOrdersContext, removeOrderEverywhere } from "@/lib/clientOrders";
 import type { Lang } from "@/lib/models";
 
 type Data = {
-  order: { createdAt: string; publicId: string; status: string; rejectReason: string; paymentStatus: string; tableNumber: number; total: number; items: { name: Record<string, string>; price: number; qty: number }[] };
+  order: {
+    createdAt: string;
+    publicId: string;
+    status: string;
+    rejectReason: string;
+    paymentStatus: string;
+    tableNumber: number;
+    total: number;
+    items: { name: Record<string, string>; price: number; qty: number; status?: string }[];
+  };
   restaurant: { name: string; slug: string; brandColor: string; brandColor2?: string; logoUrl: string; defaultLang: string; languages: string[]; phone: string; prepMinutes: number; kitchenVideoUrl: string } | null;
 };
 const ICON: Record<string, string> = { pending: "⏳", confirmed: "✅", preparing: "👨‍🍳", ready: "🛎️", served: "🍽️", rejected: "✖", cancelled: "✖" };
@@ -205,15 +214,36 @@ export default function OrderStatus({ params }: { params: { id: string } }) {
           </div>
 
           <div className="o-lines">
-            {o.items.map((i, k) => (
-              <div className="o-line" key={k}>
-                <div className="o-line-left">
-                  <span className="o-qty-pill">{i.qty}×</span>
-                  <span className="o-line-name">{pick(i.name, lang)}</span>
+            {o.items.map((i, k) => {
+              const itemStatus = i.status || (o.status === "pending" ? "pending" : o.status);
+              const itemLabel =
+                itemStatus === "confirmed"
+                  ? SHORT[lang][1]
+                  : itemStatus === "preparing" || itemStatus === "ready"
+                  ? SHORT[lang][2]
+                  : itemStatus === "served"
+                  ? SHORT[lang][3]
+                  : SHORT[lang][0];
+              const itemTone =
+                itemStatus === "confirmed" || itemStatus === "ready" || itemStatus === "served"
+                  ? "ok"
+                  : itemStatus === "preparing"
+                  ? "prep"
+                  : "pend";
+
+              return (
+                <div className="o-line" key={k}>
+                  <div className="o-line-left">
+                    <span className="o-qty-pill">{i.qty}×</span>
+                    <div className="o-line-info">
+                      <span className="o-line-name">{pick(i.name, lang)}</span>
+                      {!bad && <span className={`o-item-tag ${itemTone}`}>{itemLabel}</span>}
+                    </div>
+                  </div>
+                  <b className="o-line-price">{rs(i.price * i.qty)}</b>
                 </div>
-                <b className="o-line-price">{rs(i.price * i.qty)}</b>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="o-total-box">

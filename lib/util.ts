@@ -1,7 +1,8 @@
 import { LANGS, type Lang } from "./models";
 
 export const RESERVED_SLUGS = new Set([
-  "www", "app", "admin", "api", "super", "login", "m", "mail", "static", "assets", "cdn", "support", "help", "suvai", "menu",
+  "www", "app", "admin", "api", "super", "login", "register", "contact", "forgot-password", "reset-password",
+  "m", "o", "t", "mail", "static", "assets", "cdn", "support", "help", "suvai", "menu",
 ]);
 
 export function slugify(s: string) {

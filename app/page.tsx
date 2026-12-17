@@ -1,18 +1,7 @@
 import Link from "next/link";
-import { BackToTop, CountUp, DemoSection, FAQ_ITEMS, FaqChatbot, HeroStage3D, MobileMenu, Parallax, PhoneDemo, PricingSection, Reveal, ScrollBar, SectionLink, SiteFooter, SmoothScroll, StickyNav, WhatsAppButton } from "@/components/landing";
-import { connectDB } from "@/lib/db";
-import { Restaurant } from "@/lib/models";
-
-export const dynamic = "force-dynamic";
-
-async function getRestaurantCount(): Promise<number> {
-  try {
-    await connectDB();
-    return await Restaurant.countDocuments();
-  } catch {
-    return 0;
-  }
-}
+import { Coffee, Croissant, CupSoda, Hotel, Leaf, UtensilsCrossed } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { CountUp, DemoSection, FAQ_ITEMS, FaqChatbot, HeroStage3D, LandingNav, PhoneDemo, PricingSection, Reveal, ScrollBar, SectionLink, SiteFooter, SmoothScroll, WhatsAppButton } from "@/components/landing";
 
 const STEPS = [
   ["01", "We set you up", "Tell us your shop name. We create your menu address and your login."],
@@ -48,13 +37,13 @@ function StepIcon({ index }: { index: number }) {
   );
 }
 const SHOPS = ["Restaurants", "Cafes", "Coffee shops", "Tea shops", "Bakeries", "Juice bars", "Hotels", "Kottu houses", "Sweet shops", "Food courts"];
-const FOR: [string, string, string, string][] = [
-  ["🍽️", "#e4f6ee", "Restaurants", "Full menus, categories and table ordering for busy dining rooms."],
-  ["☕", "#e3f0f8", "Cafes & coffee shops", "Show every brew, size and add-on with photos. Customers order from the table."],
-  ["🍵", "#ebe6f8", "Tea shops", "Fast, simple menus for tea, short eats and snacks. Easy for any owner."],
-  ["🥐", "#eef5d6", "Bakeries & sweet shops", "Put cakes, pastries and sweets on a beautiful, photo-first menu."],
-  ["🥤", "#f8e3f0", "Juice bars & ice cream", "Seasonal items, sizes and prices changed in seconds."],
-  ["🏨", "#e4f6ee", "Hotels & food courts", "One platform, many outlets, each with its own menu and QR codes."],
+const FOR: [LucideIcon, string, string, string, string][] = [
+  [UtensilsCrossed, "#e4f6ee", "#0e9f6e", "Restaurants", "Full menus, categories and table ordering for busy dining rooms."],
+  [Coffee, "#e3f0f8", "#2f6db5", "Cafes & coffee shops", "Show every brew, size and add-on with photos. Customers order from the table."],
+  [Leaf, "#ebe6f8", "#6b5bd6", "Tea shops", "Fast, simple menus for tea, short eats and snacks. Easy for any owner."],
+  [Croissant, "#eef5d6", "#5b8316", "Bakeries & sweet shops", "Put cakes, pastries and sweets on a beautiful, photo-first menu."],
+  [CupSoda, "#f8e3f0", "#b83272", "Juice bars & ice cream", "Seasonal items, sizes and prices changed in seconds."],
+  [Hotel, "#e4f6ee", "#0e9f6e", "Hotels & food courts", "One platform, many outlets, each with its own menu and QR codes."],
 ];
 
 function QrArt() {
@@ -71,29 +60,12 @@ function QrArt() {
   );
 }
 
-export default async function Home() {
-  const restaurantCount = await getRestaurantCount();
+export default function Home() {
   return (
     <div className="sp">
       <SmoothScroll />
       <ScrollBar />
-      <StickyNav>
-        <div className="bar">
-          <SectionLink to="top"><img src="/suvai-logo-dark.png" alt="Suvai Menu" /></SectionLink>
-          <nav className="links">
-            <SectionLink to="pricing">Pricing</SectionLink>
-            <SectionLink to="for">Who it is for</SectionLink>
-            <SectionLink to="how">How it works</SectionLink>
-            <SectionLink to="demo">Live demo</SectionLink>
-            <Link href="/contact">Contact</Link>
-          </nav>
-          <div className="right">
-            <Link className="sp-btn white" href="/login">Log in</Link>
-            <Link className="sp-btn green" href="/contact?topic=trial">Start free trial</Link>
-            <MobileMenu />
-          </div>
-        </div>
-      </StickyNav>
+      <LandingNav />
 
       <section className="sp-hero" id="top">
         <div className="sp-mesh" aria-hidden><i /><i /><i /><i /><i /></div>
@@ -101,21 +73,21 @@ export default async function Home() {
           <div>
             <h1>Your menu,<br />one <span className="sp-hl">scan</span> away.</h1>
             <p className="lead">
-              A digital QR menu for restaurants, cafes, coffee shops and tea shops. Customers read it in Tamil, English or Sinhala and order straight from the table. You stay in control of every price and photo.
+              Digital QR menus in Tamil, English &amp; Sinhala. Customers scan, browse, and order straight from the table.
             </p>
             <div className="sp-cta">
-              <Link className="sp-btn green lg" href="/contact?topic=trial">Start free trial</Link>
-              <SectionLink className="sp-btn white lg" to="demo">See it live</SectionLink>
+              <Link className="sp-btn green lg" href="/book-demo">Book a demo</Link>
+              <SectionLink className="sp-btn white lg" to="features">See it live</SectionLink>
             </div>
             <div className="sp-note"><b>30 days free</b><i />Works in any browser<i />Cash friendly</div>
           </div>
-          <Parallax offset={40}><HeroStage3D>
+          <HeroStage3D>
             <div className="qr-float"><QrArt /></div>
             <PhoneDemo />
             <div className="phone-chip c1"><i>✓</i>Order confirmed</div>
-            <div className="phone-chip c2"><i>☕</i>Table 4 · 2 items</div>
+            <div className="phone-chip c2"><i><Coffee size={15} strokeWidth={2.2} aria-hidden="true" /></i>Table 4 · 2 items</div>
             <div className="phone-chip c3"><i>Rs</i>Cash received</div>
-          </HeroStage3D></Parallax>
+          </HeroStage3D>
         </div>
       </section>
 
@@ -133,9 +105,14 @@ export default async function Home() {
             <p className="sub">Restaurants, cafes, coffee shops, tea shops and more. Same easy dashboard, your own colours, your own menu.</p>
           </Reveal>
           <div className="sp-for">
-            {FOR.map(([ic, bg, t, d], i) => (
+            {FOR.map(([Icon, bg, fg, t, d], i) => (
               <Reveal key={t} delay={(i % 3) * 0.08}>
-                <div className="c"><span className="em" style={{ background: bg }}>{ic}</span><div><h3>{t}</h3><p>{d}</p></div></div>
+                <div className="c">
+                  <span className="em" style={{ background: bg, color: fg }}>
+                    <Icon size={25} strokeWidth={1.9} aria-hidden="true" />
+                  </span>
+                  <div><h3>{t}</h3><p>{d}</p></div>
+                </div>
               </Reveal>
             ))}
           </div>
@@ -143,7 +120,7 @@ export default async function Home() {
       </section>
 
       <DemoSection>
-        <span className="sp-eyebrow">Live demo</span>
+        <span className="sp-eyebrow">Features</span>
         <h2>Try it.<br />Tap a language.</h2>
         <p className="sub">This is what your customers see. Switch the language, change the shop colour, and imagine your own menu in it.</p>
       </DemoSection>
@@ -176,8 +153,8 @@ export default async function Home() {
       <section className="sp-wrap" style={{ paddingBottom: 92 }}>
         <Reveal>
           <div className="sp-stats">
-            <div className="sp-stat mint"><i className="sp-stat-dot" aria-hidden /><CountUp to={3} /><span>Languages</span></div>
-            <div className="sp-stat"><i className="sp-stat-dot" aria-hidden /><CountUp to={restaurantCount} /><span>Restaurants</span></div>
+            <div className="sp-stat mint"><i className="sp-stat-dot" aria-hidden /><CountUp to={3} suffix=" Languages" /><span>English · Tamil · Sinhala</span></div>
+            <div className="sp-stat"><i className="sp-stat-dot" aria-hidden /><CountUp to={1} suffix=" scan" /><span>Instant QR table menu</span></div>
             <div className="sp-stat sky"><i className="sp-stat-dot" aria-hidden /><CountUp to={30} suffix=" days" /><span>Free trial</span></div>
             <div className="sp-stat dark"><i className="sp-stat-dot" aria-hidden /><CountUp to={100} suffix="%" /><span>Menu under your control</span></div>
           </div>
@@ -187,18 +164,16 @@ export default async function Home() {
       <Reveal>
         <section className="sp-ctaband" id="cta">
           <div className="glow" style={{ width: 360, height: 360, background: "rgba(23,178,106,.5)", left: -80, top: -100 }} />
-          <div className="glow" style={{ width: 320, height: 320, background: "rgba(80,150,230,.35)", right: -60, bottom: -100, animationDelay: "-8s" }} />
+          <div className="glow" style={{ width: 320, height: 320, background: "rgba(47,214,160,.32)", right: -60, bottom: -100, animationDelay: "-8s" }} />
           <h2>Ready to take your<br />menu digital?</h2>
           <p>Contact us for your free 30-day trial. We will set up your shop with you.</p>
           <div className="btns">
             <Link className="sp-btn green lg" href="/contact">Contact us</Link>
-            <Link className="sp-btn white lg" href="/login">Restaurant login</Link>
-            <SectionLink className="sp-btn white lg" to="demo">See it live</SectionLink>
+            <Link className="sp-btn white lg" href="/book-demo">Book a demo</Link>
           </div>
         </section>
       </Reveal>
 
-      <BackToTop />
       <WhatsAppButton />
       <FaqChatbot items={FAQ_ITEMS} />
 
