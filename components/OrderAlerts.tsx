@@ -1,15 +1,24 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { playOrderBeep } from "@/lib/sound";
 
 type O = { id: string; status: string; tableNumber: number; total: number };
+type Toast = { key: string; text: string };
+type AlertsCtx = {
+  pending: number;
+  perm: string;
+  toasts: Toast[];
+  enable: () => Promise<void>;
+};
 
-/** Bell in the dashboard top bar: polls for new orders on every admin page. */
-export default function OrderAlerts() {
+const OrderAlertsContext = createContext<AlertsCtx | null>(null);
+
+function useOrderAlertsState(): AlertsCtx {
   const path = usePathname();
   const [pending, setPending] = useState(0);
-  const [toasts, setToasts] = useState<{ key: string; text: string }[]>([]);
+  const [toasts, setToasts] = useState<Toast[]>([]);
   const [perm, setPerm] = useState<string>("default");
   const seen = useRef<Set<string> | null>(null);
   const baseTitle = useRef("");
@@ -56,20 +65,56 @@ export default function OrderAlerts() {
     playOrderBeep();
   }
 
+  return { pending, perm, toasts, enable };
+}
+
+/** Shared polling provider so desktop and mobile bells stay in sync with one poller. */
+export function OrderAlertsProvider({ children }: { children: React.ReactNode }) {
+  const value = useOrderAlertsState();
+  return <OrderAlertsContext.Provider value={value}>{children}</OrderAlertsContext.Provider>;
+}
+
+/** Notification bell link showing pending order count. */
+export function OrderAlertsBell({ className = "" }: { className?: string }) {
+  const ctx = useContext(OrderAlertsContext);
+  const pending = ctx?.pending ?? 0;
   return (
-    <>
-      <a className={`oa-bell ${pending ? "on" : ""}`} href="/admin/orders" aria-label="Orders">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.700 21a2 2 0 0 1-3.400 0" /></svg>
-        {pending > 0 && <em>{pending}</em>}
-      </a>
-      {perm === "default" && <button className="oa-enable" onClick={enable}>Enable alerts</button>}
-      <div className="oa-toasts">
-        {toasts.map((t) => (
-          <a key={t.key} className="oa-toast" href="/admin/orders">
-            <span>🔔</span><div><b>{t.text}</b><small>Tap to open orders</small></div>
-          </a>
-        ))}
-      </div>
-    </>
+    <Link className={`oa-bell ${pending ? "on" : ""} ${className}`.trim()} href="/admin/orders" aria-label="Orders">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.700 21a2 2 0 0 1-3.400 0" /></svg>
+      {pending > 0 && <em>{pending}</em>}
+    </Link>
+  );
+}
+
+/** Browser notification permission button shown on desktop when permission is default. */
+export function OrderAlertsEnable() {
+  const ctx = useContext(OrderAlertsContext);
+  if (!ctx || ctx.perm !== "default") return null;
+  return <button className="oa-enable" onClick={ctx.enable}>Enable alerts</button>;
+}
+
+/** Floating new-order toast stack. */
+export function OrderAlertsToasts() {
+  const ctx = useContext(OrderAlertsContext);
+  if (!ctx) return null;
+  return (
+    <div className="oa-toasts">
+      {ctx.toasts.map((t) => (
+        <Link key={t.key} className="oa-toast" href="/admin/orders">
+          <span>🔔</span><div><b>{t.text}</b><small>Tap to open orders</small></div>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Bell in the dashboard top bar: polls for new orders on every admin page. */
+export default function OrderAlerts() {
+  return (
+    <OrderAlertsProvider>
+      <OrderAlertsBell />
+      <OrderAlertsEnable />
+      <OrderAlertsToasts />
+    </OrderAlertsProvider>
   );
 }

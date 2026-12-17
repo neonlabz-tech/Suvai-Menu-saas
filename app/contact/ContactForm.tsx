@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { submitWeb3Form } from "@/lib/web3forms";
 
 const TOPICS = [
   "Start 30-day free trial",
@@ -9,8 +10,6 @@ const TOPICS = [
   "Technical support",
   "Other",
 ];
-
-const PLACEHOLDER_KEYS = new Set(["", "your_web3forms_access_key", "YOUR_WEB3FORMS_ACCESS_KEY"]);
 
 export function ContactForm() {
   const [name, setName] = useState("");
@@ -41,53 +40,30 @@ export function ContactForm() {
     e.preventDefault();
     if (botcheck) return;
 
-    const accessKey = (process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY || "").trim();
-    if (PLACEHOLDER_KEYS.has(accessKey)) {
-      setError(
-        "Web3Forms access key is not configured yet. Please add NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY for info@theneonlabz.com, or email us directly at info@theneonlabz.com."
-      );
-      return;
-    }
-
     setBusy(true);
     setError("");
 
-    try {
-      const res = await fetch("https://api.web3forms.com/submit", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          access_key: accessKey,
-          subject: `Suvai Menu Contact: ${topic} — ${name.trim()}`,
-          from_name: "Suvai Menu Contact Form",
-          replyto: email.trim(),
-          name: name.trim(),
-          email: email.trim(),
-          topic,
-          message: message.trim(),
-          botcheck: false,
-        }),
-      });
+    const result = await submitWeb3Form({
+      subject: `Suvai Menu Contact: ${topic} — ${name.trim()}`,
+      from_name: "Suvai Menu Contact Form",
+      replyto: email.trim(),
+      name: name.trim(),
+      email: email.trim(),
+      topic,
+      message: message.trim(),
+    });
 
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) {
-        setError(data.message || "Could not send your message. Please try again or email info@theneonlabz.com.");
-        return;
-      }
-
-      setSent(true);
-      setName("");
-      setEmail("");
-      setTopic(TOPICS[0]);
-      setMessage("");
-    } catch {
-      setError("Network error while sending. Please check your connection or email info@theneonlabz.com.");
-    } finally {
-      setBusy(false);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
+
+    setSent(true);
+    setName("");
+    setEmail("");
+    setTopic(TOPICS[0]);
+    setMessage("");
   }
 
   if (sent) {
@@ -175,7 +151,7 @@ export function ContactForm() {
         <span>Message *</span>
         <textarea
           name="message"
-          rows={5}
+          rows={3}
           required
           placeholder="Tell us about your restaurant, number of tables, or any questions you have..."
           value={message}

@@ -85,6 +85,138 @@ function CustomDateInputs({
   );
 }
 
+const RANGE_OPTIONS: { key: RangeKey; label: string }[] = [
+  { key: "all", label: "All time" },
+  { key: "today", label: "Today" },
+  { key: "7d", label: "Last 7 days" },
+  { key: "month", label: "This month" },
+  { key: "custom", label: "Custom range" },
+];
+
+function RangeFilterControls({
+  filter,
+  maxDate,
+  ariaLabel,
+  compact = false,
+  onChange,
+  onClear,
+}: {
+  filter: FilterState;
+  maxDate?: string;
+  ariaLabel: string;
+  compact?: boolean;
+  onChange: (next: FilterState) => void;
+  onClear: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (!compact) {
+    return (
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <select
+          className="input mn-select"
+          aria-label={ariaLabel}
+          value={filter.range}
+          onChange={(e) => onChange(nextRangeFilter(filter, e.target.value as RangeKey))}
+        >
+          {RANGE_OPTIONS.map((opt) => (
+            <option key={opt.key} value={opt.key}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        {filter.range === "custom" && (
+          <CustomDateInputs
+            from={filter.from}
+            to={filter.to}
+            maxDate={maxDate}
+            onCustomChange={(nextFrom, nextTo) =>
+              onChange({ range: "custom", from: nextFrom, to: nextTo })
+            }
+            onClear={onClear}
+          />
+        )}
+      </div>
+    );
+  }
+
+  const activeLabel = RANGE_OPTIONS.find((o) => o.key === filter.range)?.label || "All time";
+
+  return (
+    <div className="fin-filter-right">
+      <div className="rf-lang-wrap" ref={wrapRef}>
+        <button
+          type="button"
+          className={`fin-filter-btn${open ? " open" : ""}`}
+          aria-label={ariaLabel}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <span>{activeLabel}</span>
+          <svg className="rf-lang-chev" viewBox="0 0 24 24" aria-hidden>
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        {open && (
+          <div className="rf-lang-menu fin-filter-menu" role="listbox" aria-label={ariaLabel}>
+            {RANGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                role="option"
+                aria-selected={opt.key === filter.range}
+                className={`rf-lang-opt${opt.key === filter.range ? " on" : ""}`}
+                onClick={() => {
+                  onChange(nextRangeFilter(filter, opt.key));
+                  setOpen(false);
+                }}
+              >
+                <span>{opt.label}</span>
+                {opt.key === filter.range && (
+                  <svg viewBox="0 0 24 24" aria-hidden>
+                    <path d="M5 13l4 4L19 7" />
+                  </svg>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {filter.range === "custom" && (
+        <div className="fin-filter-dates">
+          <CustomDateInputs
+            from={filter.from}
+            to={filter.to}
+            maxDate={maxDate}
+            onCustomChange={(nextFrom, nextTo) =>
+              onChange({ range: "custom", from: nextFrom, to: nextTo })
+            }
+            onClear={onClear}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 const fmtDay = (ymd: string) =>
   new Date(`${ymd}T00:00:00+05:30`).toLocaleDateString("en-GB", {
     weekday: "short",
@@ -355,10 +487,24 @@ function donutArc(cx: number, cy: number, rOut: number, rIn: number, startDeg: n
   ].join(" ");
 }
 
-function ItemSalesGraph({ items }: { items: ItemSaleRow[] }) {
+function ItemSalesGraph({
+  items,
+  filterSlot,
+  loading,
+}: {
+  items: ItemSaleRow[];
+  filterSlot?: React.ReactNode;
+  loading?: boolean;
+}) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const ranked = [...items].sort((a, b) => b.revenue - a.revenue || b.qty - a.qty);
+  const maxQty = items.reduce((m, it) => Math.max(m, it.qty), 0);
+  const topSoldItems = maxQty > 0 ? items.filter((it) => it.qty === maxQty) : [];
+  const topSoldLabel = topSoldItems
+    .map((it) => pick(it.name, "en") || pick(it.name, "ta") || pick(it.name, "si") || "Item")
+    .join(", ");
+
   const maxSlices = 8;
   const visible = ranked.slice(0, maxSlices);
   const rest = ranked.slice(maxSlices);
@@ -368,6 +514,7 @@ function ItemSalesGraph({ items }: { items: ItemSaleRow[] }) {
     label: pick(it.name, "en") || pick(it.name, "ta") || pick(it.name, "si") || "Item",
     qty: it.qty,
     revenue: it.revenue,
+    isMostSold: maxQty > 0 && it.qty === maxQty,
     color: PIE_COLORS[idx % (PIE_COLORS.length - 1)],
   }));
 
@@ -377,6 +524,7 @@ function ItemSalesGraph({ items }: { items: ItemSaleRow[] }) {
       label: `Other (${rest.length})`,
       qty: rest.reduce((s, it) => s + it.qty, 0),
       revenue: rest.reduce((s, it) => s + it.revenue, 0),
+      isMostSold: false,
       color: PIE_COLORS[PIE_COLORS.length - 1],
     });
   }
@@ -421,7 +569,11 @@ function ItemSalesGraph({ items }: { items: ItemSaleRow[] }) {
         )}
       </div>
 
-      {arcs.length === 0 || totalRev <= 0 ? (
+      {filterSlot}
+
+      {loading ? (
+        <SkelTable rows={3} />
+      ) : arcs.length === 0 || totalRev <= 0 ? (
         <div className="inc-graph-empty">No item sales data for this period yet.</div>
       ) : (
         <div className="fin-pie-wrap" onMouseLeave={() => setHoverIdx(null)}>
@@ -472,7 +624,10 @@ function ItemSalesGraph({ items }: { items: ItemSaleRow[] }) {
               >
                 <span className="fin-pie-dot" style={{ background: a.color }} />
                 <div className="fin-pie-info">
-                  <span className="fin-pie-name">{a.label}</span>
+                  <span className="fin-pie-name-row">
+                    <span className="fin-pie-name">{a.label}</span>
+                    {a.isMostSold && <span className="fin-most-pill">Most sold</span>}
+                  </span>
                   <span className="fin-pie-sub">
                     {a.qty} sold · {a.pct}%
                   </span>
@@ -481,6 +636,14 @@ function ItemSalesGraph({ items }: { items: ItemSaleRow[] }) {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {!loading && totalRev > 0 && topSoldItems.length > 0 && (
+        <div className="fin-most-sold">
+          <span className="fin-most-pill">Most sold</span>
+          <b className="fin-most-name">{topSoldLabel}</b>
+          <span className="fin-most-qty">{maxQty} sold</span>
         </div>
       )}
     </div>
@@ -493,6 +656,16 @@ export default function FinancePage() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const reqRef = useRef(0);
+
+  const [itemFilter, setItemFilter] = useState<FilterState>(DEFAULT_FILTER);
+  const [itemOverride, setItemOverride] = useState<ItemSaleRow[] | null>(null);
+  const [itemLoading, setItemLoading] = useState(false);
+  const itemReqRef = useRef(0);
+
+  const [dailyFilter, setDailyFilter] = useState<FilterState>(DEFAULT_FILTER);
+  const [dailyOverride, setDailyOverride] = useState<DailyRow[] | null>(null);
+  const [dailyLoading, setDailyLoading] = useState(false);
+  const dailyReqRef = useRef(0);
 
   const load = useCallback(async (activeFilter: FilterState) => {
     const reqId = ++reqRef.current;
@@ -511,23 +684,53 @@ export default function FinancePage() {
     load(filter);
   }, [filter, load]);
 
+  const applyMainFilter = (next: FilterState) => {
+    setFilter(next);
+    setItemFilter(next);
+    setDailyFilter(next);
+    setItemOverride(null);
+    setDailyOverride(null);
+    itemReqRef.current += 1;
+    dailyReqRef.current += 1;
+    setItemLoading(false);
+    setDailyLoading(false);
+  };
+
+  const applyItemFilter = async (next: FilterState) => {
+    setItemFilter(next);
+    const reqId = ++itemReqRef.current;
+    setItemLoading(true);
+    try {
+      const res = await fetchFinance(next);
+      if (itemReqRef.current === reqId) setItemOverride(res.items);
+    } catch (e: any) {
+      if (itemReqRef.current === reqId) setErr(e.message || "Could not load item sales");
+    }
+    if (itemReqRef.current === reqId) setItemLoading(false);
+  };
+
+  const applyDailyFilter = async (next: FilterState) => {
+    setDailyFilter(next);
+    const reqId = ++dailyReqRef.current;
+    setDailyLoading(true);
+    try {
+      const res = await fetchFinance(next);
+      if (dailyReqRef.current === reqId) setDailyOverride(res.daily);
+    } catch (e: any) {
+      if (dailyReqRef.current === reqId) setErr(e.message || "Could not load revenue graph");
+    }
+    if (dailyReqRef.current === reqId) setDailyLoading(false);
+  };
+
   const maxDate = data?.today || undefined;
+  const shownItems = itemOverride ?? data?.items ?? [];
+  const shownDaily = dailyOverride ?? data?.daily ?? [];
 
   return (
     <main className="container stack">
-      <div className="row spread">
-        <div>
-          <h1>Finance</h1>
-          <div className="muted">Revenue and item sales from paid, successful orders.</div>
-        </div>
-        <button
-          type="button"
-          className="btn small ghost"
-          onClick={() => load(filter)}
-          disabled={loading}
-        >
-          {loading ? "Refreshing..." : "Refresh"}
-        </button>
+      <div>
+        <h1>Finance</h1>
+        <div className="muted">Revenue and item sales from paid, successful orders.</div>
       </div>
 
       {err && <div className="err">{err}</div>}
@@ -580,36 +783,33 @@ export default function FinancePage() {
             <span className="muted">Analytics</span>
           )}
         </div>
-        <div className="row" style={{ gap: 8 }}>
-          <select
-            className="input mn-select"
-            aria-label="Filter charts period"
-            value={filter.range}
-            onChange={(e) => setFilter((prev) => nextRangeFilter(prev, e.target.value as RangeKey))}
-          >
-            <option value="all">All time</option>
-            <option value="today">Today</option>
-            <option value="7d">Last 7 days</option>
-            <option value="month">This month</option>
-            <option value="custom">Custom range</option>
-          </select>
-          {filter.range === "custom" && (
-            <CustomDateInputs
-              from={filter.from}
-              to={filter.to}
-              maxDate={maxDate}
-              onCustomChange={(nextFrom, nextTo) =>
-                setFilter({ range: "custom", from: nextFrom, to: nextTo })
-              }
-              onClear={() => setFilter(DEFAULT_FILTER)}
-            />
-          )}
-        </div>
+        <RangeFilterControls
+          filter={filter}
+          maxDate={maxDate}
+          ariaLabel="Filter charts period"
+          onChange={applyMainFilter}
+          onClear={() => applyMainFilter(DEFAULT_FILTER)}
+        />
       </div>
 
       <div className="fin-graphs">
         {data ? (
-          <ItemSalesGraph items={data.items} />
+          <ItemSalesGraph
+            items={shownItems}
+            loading={itemLoading}
+            filterSlot={
+              <div className="fin-card-filter">
+                <RangeFilterControls
+                  filter={itemFilter}
+                  maxDate={maxDate}
+                  ariaLabel="Filter sales by item period"
+                  compact
+                  onChange={applyItemFilter}
+                  onClear={() => applyItemFilter(DEFAULT_FILTER)}
+                />
+              </div>
+            }
+          />
         ) : (
           <div className="card">
             <SkelTable rows={4} />
@@ -630,14 +830,25 @@ export default function FinancePage() {
                 <p className="muted">Daily paid revenue trend</p>
               </div>
             </div>
-            {data && data.daily.length > 0 && (
+            {data && shownDaily.length > 0 && (
               <span className="fin-chip">
-                {data.daily.length} {data.daily.length === 1 ? "day" : "days"}
+                {shownDaily.length} {shownDaily.length === 1 ? "day" : "days"}
               </span>
             )}
           </div>
 
-          {data ? <RevenueGraph daily={data.daily} /> : <SkelTable rows={3} />}
+          <div className="fin-card-filter">
+            <RangeFilterControls
+              filter={dailyFilter}
+              maxDate={maxDate}
+              ariaLabel="Filter finance graph period"
+              compact
+              onChange={applyDailyFilter}
+              onClear={() => applyDailyFilter(DEFAULT_FILTER)}
+            />
+          </div>
+
+          {data && !dailyLoading ? <RevenueGraph daily={shownDaily} /> : <SkelTable rows={3} />}
         </div>
       </div>
     </main>

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import LangSelect from "@/components/LangSelect";
 import { PageLoading } from "@/components/Skeleton";
 import { LANG_LABEL } from "@/lib/i18n";
 import type { Lang } from "@/lib/models";
@@ -236,13 +237,13 @@ export default function SettingsPage() {
 
               <div className="set-media-box">
                 {s.logoUrl ? <img className="set-logo-prev" src={s.logoUrl} alt={s.name || "Shop logo"} /> : <div className="thumb" />}
-                <div className="grow stack" style={{ gap: 6 }}>
+                <div className="set-media-info">
                   <div className="set-subhead">Shop logo</div>
-                  <div className="muted" style={{ fontSize: ".8rem" }}>
+                  <div className="muted set-media-hint">
                     Square image works best for your menu header.
                   </div>
-                  <div className="row" style={{ gap: 8, marginTop: 4 }}>
-                    <label className="btn ghost small" style={{ cursor: uploading === "logo" ? "wait" : "pointer" }}>
+                  <div className="set-media-actions">
+                    <label className="btn small" style={{ cursor: uploading === "logo" ? "wait" : "pointer" }}>
                       {uploading === "logo" ? "Uploading..." : s.logoUrl ? "Change logo" : "Upload logo"}
                       <input
                         type="file"
@@ -257,7 +258,7 @@ export default function SettingsPage() {
                       />
                     </label>
                     {s.logoUrl && (
-                      <button type="button" className="btn small ghost" onClick={() => set("logoUrl", "")}>
+                      <button type="button" className="btn small danger" onClick={() => set("logoUrl", "")}>
                         Remove
                       </button>
                     )}
@@ -318,7 +319,7 @@ export default function SettingsPage() {
                 </div>
 
                 <div className="row" style={{ gap: 8 }}>
-                  <label className="btn ghost small" style={{ cursor: uploading === "cover" ? "wait" : "pointer" }}>
+                  <label className="btn small" style={{ cursor: uploading === "cover" ? "wait" : "pointer" }}>
                     {uploading === "cover" ? "Uploading..." : s.coverUrl ? "Change cover image" : "Upload cover image"}
                     <input
                       type="file"
@@ -335,7 +336,7 @@ export default function SettingsPage() {
                   {s.coverUrl && (
                     <button
                       type="button"
-                      className="btn small ghost"
+                      className="btn small danger"
                       onClick={() => {
                         set("coverUrl", "");
                         setMsg("Cover removed. Press Save settings.");
@@ -575,16 +576,18 @@ export default function SettingsPage() {
               </div>
 
               <div className="grid2">
-                <label className="field">
+                <div className="field">
                   Default language
-                  <select className="input" value={s.defaultLang} onChange={(e) => set("defaultLang", e.target.value)}>
-                    {s.languages.map((l: Lang) => (
-                      <option key={l} value={l}>
-                        {LANG_LABEL[l]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  <LangSelect
+                    langs={s.languages}
+                    value={s.defaultLang}
+                    onChange={(l) => set("defaultLang", l)}
+                    className="input set-lang-btn"
+                    wrapClassName="set-lang-wrap"
+                    showSingle
+                    ariaLabel="Default language"
+                  />
+                </div>
                 <label className="field">
                   Number of tables (QR)
                   <input

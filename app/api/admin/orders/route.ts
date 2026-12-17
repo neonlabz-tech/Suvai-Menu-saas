@@ -82,6 +82,7 @@ export async function GET(req: NextRequest) {
         name: it.name,
         price: it.price,
         qty: it.qty,
+        status: o.status === "pending" ? (it.status === "confirmed" ? "confirmed" : "pending") : o.status,
         imageUrl: it.itemId ? itemImages.get(String(it.itemId)) || "" : "",
       })),
       total: o.total,

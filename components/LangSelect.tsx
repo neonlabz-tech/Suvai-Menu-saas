@@ -8,11 +8,17 @@ export default function LangSelect({
   value,
   onChange,
   className = "rf-lang",
+  wrapClassName = "",
+  showSingle = false,
+  ariaLabel = "Language",
 }: {
   langs: Lang[];
   value: Lang;
   onChange: (lang: Lang) => void;
   className?: string;
+  wrapClassName?: string;
+  showSingle?: boolean;
+  ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -33,14 +39,14 @@ export default function LangSelect({
     };
   }, [open]);
 
-  if (langs.length <= 1) return null;
+  if (!showSingle && langs.length <= 1) return null;
 
   return (
-    <div className="rf-lang-wrap" ref={wrapRef}>
+    <div className={`rf-lang-wrap${wrapClassName ? ` ${wrapClassName}` : ""}`} ref={wrapRef}>
       <button
         type="button"
         className={`${className}${open ? " open" : ""}`}
-        aria-label="Language"
+        aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
