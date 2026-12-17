@@ -128,34 +128,18 @@ export function SmoothScroll() {
   return null;
 }
 
-/** Nav bar that gets a glass background after scrolling, hides on scroll down, and reappears on scroll up. */
+/** Nav bar visible at the top of the page that smoothly disappears once you scroll down. */
 export function StickyNav({ children }: { children: React.ReactNode }) {
   const [stuck, setStuck] = useState(false);
   const [hidden, setHidden] = useState(false);
   const ref = useRef<HTMLElement>(null);
-  const lastY = useRef(0);
 
   useEffect(() => {
-    lastY.current = Math.max(0, window.scrollY);
     const onScroll = () => {
       const y = Math.max(0, window.scrollY);
       setStuck(y > 24);
-
       const drawerOpen = Boolean(ref.current?.querySelector(".sp-drawer.open"));
-      if (drawerOpen || y <= 64) {
-        setHidden(false);
-        lastY.current = y;
-        return;
-      }
-
-      const diff = y - lastY.current;
-      if (diff > 6) {
-        setHidden(true);
-        lastY.current = y;
-      } else if (diff < -6) {
-        setHidden(false);
-        lastY.current = y;
-      }
+      setHidden(!drawerOpen && y > 40);
     };
 
     onScroll();
@@ -167,6 +151,35 @@ export function StickyNav({ children }: { children: React.ReactNode }) {
     <header ref={ref} className={`sp-nav${stuck ? " stuck" : ""}${hidden ? " hidden" : ""}`}>
       {children}
     </header>
+  );
+}
+
+/** Shared top navigation bar for the landing, contact, and book-demo pages. */
+export function LandingNav({
+  homePrefix = "",
+  active,
+}: {
+  homePrefix?: string;
+  active?: "contact" | "book-demo";
+}) {
+  return (
+    <StickyNav>
+      <div className="bar">
+        <SectionLink to="top" homePrefix={homePrefix}>
+          <img src="/suvai-nav-logo.png" alt="Suvai Menu" />
+        </SectionLink>
+        <nav className="links">
+          {NAV_LINKS.map(([id, label]) => (
+            <SectionLink key={id} to={id} homePrefix={homePrefix}>{label}</SectionLink>
+          ))}
+          <Link href="/contact" className={active === "contact" ? "on" : undefined}>Contact</Link>
+        </nav>
+        <div className="right">
+          <Link className="sp-btn green" href="/book-demo" aria-current={active === "book-demo" ? "page" : undefined}>Book a demo</Link>
+          <MobileMenu homePrefix={homePrefix} />
+        </div>
+      </div>
+    </StickyNav>
   );
 }
 
@@ -356,7 +369,7 @@ export function DemoSection({ children }: { children?: React.ReactNode }) {
     <section
       ref={secRef}
       className="sp-dark"
-      id="demo"
+      id="features"
       style={{ ["--brand" as any]: brand }}
       onPointerMove={onMove}
       onPointerEnter={onMove}
@@ -380,8 +393,8 @@ export function DemoSection({ children }: { children?: React.ReactNode }) {
       </div>
 
       <div className="glow" style={{ width: 420, height: 420, background: "rgba(23,178,106,.38)", left: -100, top: -80 }} />
-      <div className="glow" style={{ width: 380, height: 380, background: "rgba(80,150,230,.3)", right: -80, bottom: -90, animationDelay: "-9s" }} />
-      <div className="glow" style={{ width: 300, height: 300, background: "rgba(150,120,230,.24)", left: "40%", top: "50%", animationDelay: "-14s" }} />
+      <div className="glow" style={{ width: 380, height: 380, background: "rgba(47,214,160,.26)", right: -80, bottom: -90, animationDelay: "-9s" }} />
+      <div className="glow" style={{ width: 300, height: 300, background: "rgba(14,159,110,.22)", left: "40%", top: "50%", animationDelay: "-14s" }} />
 
       <div className="sp-wrap">
         <ShowcasePhone onColorChange={setBrand}>{children}</ShowcasePhone>
@@ -630,9 +643,6 @@ export function ShowcasePhone({
         </div>
 
         <div className="lp-actions">
-          <Link className="sp-btn green" href="/contact?topic=demo">
-            Request live demo →
-          </Link>
           <span className="lp-hint">Tip: tap + &amp; Place order in the phone</span>
         </div>
       </div>
@@ -762,14 +772,62 @@ const PRICING_PLANS = [
   },
 ] as const;
 
-/** Plans & Pricing section with dark glassmorphism boxes and Monthly / Yearly toggle. */
+/** Plans & Pricing section with dark glassmorphism boxes. */
 export function PricingSection() {
-  const [yearly, setYearly] = useState(false);
+  const [mobileLoop, setMobileLoop] = useState(false);
+  const [step, setStep] = useState(0);
+  const [instant, setInstant] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
   const spotX = useMotionValue(520);
   const spotY = useMotionValue(260);
   const smoothX = useSpring(spotX, { stiffness: 120, damping: 24 });
   const smoothY = useSpring(spotY, { stiffness: 120, damping: 24 });
   const spotBg = useMotionTemplate`radial-gradient(540px circle at ${smoothX}px ${smoothY}px, rgba(47, 214, 160, 0.16), rgba(23, 178, 106, 0.05) 42%, transparent 72%)`;
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 960px)");
+    const sync = () => {
+      setMobileLoop(mq.matches);
+      if (!mq.matches) {
+        setInstant(true);
+        setStep(0);
+      }
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileLoop || paused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => {
+      setInstant(false);
+      setStep((prev) => (prev >= PRICING_PLANS.length ? 0 : prev + 1));
+    }, 3200);
+    return () => clearInterval(id);
+  }, [mobileLoop, paused]);
+
+  useEffect(() => {
+    if (!instant) return;
+    const raf = requestAnimationFrame(() => setInstant(false));
+    return () => cancelAnimationFrame(raf);
+  }, [instant]);
+
+  const onTrackTransitionEnd = (e: React.TransitionEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || e.propertyName !== "transform") return;
+    if (step >= PRICING_PLANS.length) {
+      setInstant(true);
+      setStep(0);
+    }
+  };
+
+  const mobilePlans = mobileLoop
+    ? [...PRICING_PLANS.map((p) => ({ plan: p, isClone: false })), { plan: PRICING_PLANS[0], isClone: true }]
+    : PRICING_PLANS.map((p) => ({ plan: p, isClone: false }));
+
+  const activeDot = step % PRICING_PLANS.length;
 
   const onMove = (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType !== "mouse") return;
@@ -802,75 +860,119 @@ export function PricingSection() {
             <span className="sp-eyebrow">Pricing</span>
             <h2>Plans &amp; Pricing</h2>
             <p className="sub">
-              Start free for 30 days. Pick a simple plan for your shop and switch anytime.
+              Pick a simple plan for your shop and switch anytime.
             </p>
-          </div>
-
-          <div className="sp-bill-toggle" role="group" aria-label="Billing cycle">
-            <button
-              type="button"
-              className={!yearly ? "on" : ""}
-              onClick={() => setYearly(false)}
-              aria-pressed={!yearly}
-            >
-              MONTHLY
-            </button>
-            <button
-              type="button"
-              className={yearly ? "on" : ""}
-              onClick={() => setYearly(true)}
-              aria-pressed={yearly}
-            >
-              YEARLY
-            </button>
+            <div className="sp-price-trial-banner">
+              <i aria-hidden="true" />
+              <span><strong>30 days free trial</strong> on every plan · No credit card required</span>
+            </div>
           </div>
         </div>
 
-        <div className="sp-price-grid">
-          {PRICING_PLANS.map((plan) => (
-            <div
-              key={plan.name}
-              className={`sp-price-glass ${plan.featured ? "featured" : ""}`}
-            >
-              <div className="sp-price-head">
-                <h3>{plan.name}</h3>
-                {plan.featured && <span className="sp-price-pop">MOST POPULAR</span>}
-              </div>
+        <div
+          className="sp-price-marquee"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onTouchStart={(e) => {
+            setPaused(true);
+            touchStartX.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            const startX = touchStartX.current;
+            const endX = e.changedTouches[0]?.clientX ?? null;
+            touchStartX.current = null;
+            if (startX !== null && endX !== null) {
+              const dx = endX - startX;
+              if (dx < -40) {
+                setInstant(false);
+                setStep((prev) => (prev >= PRICING_PLANS.length ? 0 : prev + 1));
+              } else if (dx > 40) {
+                setInstant(false);
+                setStep((prev) => (prev <= 0 ? PRICING_PLANS.length - 1 : prev - 1));
+              }
+            }
+            setPaused(false);
+          }}
+        >
+          <div
+            className={`sp-price-grid${instant ? " instant" : ""}`}
+            style={mobileLoop ? ({ ["--price-step" as any]: step } as React.CSSProperties) : undefined}
+            onTransitionEnd={onTrackTransitionEnd}
+          >
+            {mobilePlans.map(({ plan, isClone }, idx) => {
+              const isActive = mobileLoop && idx === step;
+              return (
+                <div
+                  key={`${isClone ? "clone-" : ""}${plan.name}`}
+                  className={`sp-price-glass ${plan.featured ? "featured" : ""}${isClone ? " sp-price-clone" : ""}${isActive ? " is-active" : ""}`}
+                  aria-hidden={isClone || undefined}
+                >
+                  <div className="sp-price-head">
+                    <h3>{plan.name}</h3>
+                    {plan.featured && <span className="sp-price-pop">MOST POPULAR</span>}
+                  </div>
 
-              <div className="sp-price-amt">
-                <strong>{yearly ? plan.yearly : plan.monthly}</strong>
-                <span>per month</span>
-              </div>
+                  <div className="sp-price-amt">
+                    <strong>{plan.monthly}</strong>
+                    <span>per month</span>
+                  </div>
 
-              <p className="sp-price-desc">{plan.desc}</p>
+                  <div className="sp-price-trial-tag">30 days free trial · Rs. 0 today</div>
 
-              <Link href="/contact?topic=pricing" className="sp-price-cta">
-                Choose plan
-              </Link>
+                  <p className="sp-price-desc">{plan.desc}</p>
 
-              <div className="sp-price-div" aria-hidden />
+                  <Link
+                    href="/contact?topic=trial"
+                    className="sp-price-cta"
+                    tabIndex={isClone ? -1 : undefined}
+                  >
+                    Start 30-day free trial
+                  </Link>
 
-              <ul className="sp-price-list">
-                {plan.features.map((feat) => (
-                  <li key={feat}>
-                    <span className="chk" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M20 6L9 17l-5-5" />
-                      </svg>
-                    </span>
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
+                  <div className="sp-price-div" aria-hidden />
+
+                  <ul className="sp-price-list">
+                    {plan.features.map((feat) => (
+                      <li key={feat}>
+                        <span className="chk" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M20 6L9 17l-5-5" />
+                          </svg>
+                        </span>
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+
+          {mobileLoop && (
+            <div className="sp-price-dots" role="tablist" aria-label="Select pricing plan">
+              {PRICING_PLANS.map((plan, idx) => (
+                <button
+                  key={plan.name}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeDot === idx}
+                  aria-label={`Show ${plan.name} plan`}
+                  className={activeDot === idx ? "on" : ""}
+                  onClick={() => {
+                    setInstant(false);
+                    setStep(idx);
+                  }}
+                />
+              ))}
             </div>
-          ))}
+          )}
         </div>
       </div>
     </section>
   );
 }
 
-const NAV_LINKS: [string, string][] = [["pricing", "Pricing"], ["for", "Who it is for"], ["how", "How it works"], ["demo", "Live demo"]];
+const NAV_LINKS: [string, string][] = [["pricing", "Pricing"], ["for", "Who it is for"], ["how", "How it works"], ["features", "Features"]];
 
 /** Burger button + dropdown for phones (the centre links are hidden on small screens). */
 export function MobileMenu({ homePrefix = "" }: { homePrefix?: string }) {
@@ -891,7 +993,7 @@ export function MobileMenu({ homePrefix = "" }: { homePrefix?: string }) {
           <SectionLink key={h} to={h} homePrefix={homePrefix} onClick={() => setOpen(false)}>{t}</SectionLink>
         ))}
         <Link href="/contact" onClick={() => setOpen(false)}>Contact</Link>
-        <Link className="sp-btn green" href="/contact?topic=trial" onClick={() => setOpen(false)}>Start free trial</Link>
+        <Link className="sp-btn green" href="/book-demo" onClick={() => setOpen(false)}>Book a demo</Link>
       </div>
     </>
   );
@@ -1008,7 +1110,7 @@ export function SiteFooter({ homePrefix = "" }: { homePrefix?: string }) {
               {anchor("pricing", "Pricing")}
               {anchor("for", "Who it is for")}
               {anchor("how", "How it works")}
-              {anchor("demo", "Live demo")}
+              {anchor("features", "Features")}
             </nav>
           </div>
 
@@ -1016,6 +1118,7 @@ export function SiteFooter({ homePrefix = "" }: { homePrefix?: string }) {
             <h4>Account &amp; Support</h4>
             <nav aria-label="Support links">
               <Link href="/contact">Contact us</Link>
+              <Link href="/book-demo">Book a demo</Link>
               <Link href="/contact?topic=trial">Start free trial</Link>
               <Link href="/login">Restaurant login</Link>
             </nav>
@@ -1110,7 +1213,7 @@ const SITE_INTENTS: BotIntent[] = [
     ],
     reply:
       "You can test Suvai Menu right in our Live Demo section! Switch between English, Tamil, and Sinhala, change shop colours, add dishes to the cart, and watch live order status updates.",
-    link: { href: "/#demo", label: "Open Live Demo" },
+    link: { href: "/#features", label: "Explore Features" },
   },
   {
     phrases: ["forgot password", "reset password", "sign in", "log in", "restaurant login", "cant login", "cannot login"],
@@ -1431,7 +1534,14 @@ export function FaqChatbot({ items = FAQ_ITEMS }: { items?: [string, string][] }
         onClick={() => setOpen((v) => !v)}
         title="Ask Suvai Assistant"
       >
-        <img src="/chatbot-icon.png" alt="Suvai Assistant" />
+        {!open && (
+          <span className="sp-bot-hi" aria-hidden="true">
+            <span>Hi!</span>
+          </span>
+        )}
+        <span className="sp-bot-mascot">
+          <img src="/chatbot-icon.png" alt="Suvai Assistant" />
+        </span>
         {!open && <span className="sp-bot-dot" aria-hidden />}
       </button>
     </div>

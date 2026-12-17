@@ -1,12 +1,12 @@
 import NavLinks from "./NavLinks";
 import LogoutButton from "./LogoutButton";
-import OrderAlerts from "./OrderAlerts";
+import { OrderAlertsBell, OrderAlertsEnable, OrderAlertsProvider, OrderAlertsToasts } from "./OrderAlerts";
 
 export default function AppShell({ nav, who, role, title, subtitle, badge, brand, alerts, children }: {
   nav: { href: string; label: string; icon: string }[]; who: string; role: string;
   title: string; subtitle?: string; badge?: React.ReactNode; brand?: { name: string; logoUrl?: string }; alerts?: boolean; children: React.ReactNode;
 }) {
-  return (
+  const shell = (
     <div className="sh">
       <aside className="sh-side">
         {brand ? (
@@ -19,6 +19,7 @@ export default function AppShell({ nav, who, role, title, subtitle, badge, brand
         )}
         <div className="sh-label">{brand ? "MENU DASHBOARD" : "SUVAI MENU"}</div>
         <NavLinks items={nav} />
+        {alerts && <OrderAlertsBell className="sh-side-bell" />}
         <div className="sh-user">
           <div className="sh-avatar">{who.trim().charAt(0).toUpperCase() || "S"}</div>
           <div className="grow"><b>{who}</b><small>{role}</small></div>
@@ -29,11 +30,18 @@ export default function AppShell({ nav, who, role, title, subtitle, badge, brand
       <div className="sh-main">
         <div className="sh-top">
           <div className="grow"><h3>{title}</h3>{subtitle && <div className="sub">{subtitle}</div>}</div>
-          {alerts && <OrderAlerts />}
+          {alerts && (
+            <>
+              <OrderAlertsBell />
+              <OrderAlertsEnable />
+            </>
+          )}
           {badge}
         </div>
         <div className="sh-body">{children}</div>
       </div>
+      {alerts && <OrderAlertsToasts />}
     </div>
   );
+  return alerts ? <OrderAlertsProvider>{shell}</OrderAlertsProvider> : shell;
 }

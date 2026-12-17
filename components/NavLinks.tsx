@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -13,21 +14,48 @@ const ICONS: Record<string, React.ReactNode> = {
 
 export default function NavLinks({ items }: { items: { href: string; label: string; icon: string }[] }) {
   const path = usePathname();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [path]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
   return (
-    <nav className="sh-nav">
-      {items.map((i) => {
-        const on =
-          i.href === "/admin"
-            ? path === "/admin" || path.startsWith("/admin/menu")
-            : i.href === "/super"
-              ? path === i.href
-              : path.startsWith(i.href);
-        return (
-          <Link key={i.href} href={i.href} className={on ? "on" : ""}>
-            <svg viewBox="0 0 24 24">{ICONS[i.icon]}</svg>{i.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      <button
+        type="button"
+        className={`sh-burger ${open ? "open" : ""}`}
+        aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span /><span /><span />
+      </button>
+      {open && <div className="sh-nav-back" onClick={() => setOpen(false)} aria-hidden="true" />}
+      <nav className={`sh-nav ${open ? "open" : ""}`}>
+        {items.map((i) => {
+          const on =
+            i.href === "/admin"
+              ? path === "/admin" || path.startsWith("/admin/menu")
+              : i.href === "/super"
+                ? path === i.href
+                : path.startsWith(i.href);
+          return (
+            <Link key={i.href} href={i.href} className={on ? "on" : ""} onClick={() => setOpen(false)}>
+              <svg viewBox="0 0 24 24">{ICONS[i.icon]}</svg>{i.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SkelOrders, SkelTable } from "@/components/Skeleton";
 import { pick, rs } from "@/lib/i18n";
 import { playOrderBeep } from "@/lib/sound";
@@ -9,6 +9,7 @@ type OrderItem = {
   imageUrl?: string;
   price: number;
   qty: number;
+  status?: string;
 };
 
 type O = {
@@ -22,6 +23,34 @@ type O = {
   rejectReason: string;
   paymentStatus: string;
   createdAt: string;
+};
+
+type GroupedItem = {
+  orderId: string;
+  itemIndex: number;
+  orderStatus: string;
+  paymentStatus: string;
+  itemStatus: string;
+  item: OrderItem;
+};
+
+type TableGroup = {
+  key: string;
+  tableNumber: number;
+  orders: O[];
+  items: GroupedItem[];
+  latestAt: string;
+  total: number;
+  pendingOrderIds: string[];
+  confirmedOrderIds: string[];
+  preparingOrderIds: string[];
+  unpaidAcceptedIds: string[];
+  activeProgressIds: string[];
+  notes: string[];
+  rejectReasons: string[];
+  isPaid: boolean;
+  isClosed: boolean;
+  primaryStatus: string;
 };
 
 const LABEL: Record<string, string> = {
@@ -52,6 +81,88 @@ const STATUS_TONE: Record<string, string> = {
   cancelled: "off",
 };
 
+function groupOrdersByTable(orders: O[]): TableGroup[] {
+  const groups = new Map<string, O[]>();
+
+  for (const o of orders) {
+    const isClosed = ["rejected", "cancelled"].includes(o.status) || o.paymentStatus === "paid_cash";
+    const key = isClosed ? `closed-${o.id}` : `table-${o.tableNumber}`;
+    const list = groups.get(key);
+    if (list) list.push(o);
+    else groups.set(key, [o]);
+  }
+
+  return Array.from(groups.entries()).map(([key, list]) => {
+    const sorted = [...list].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
+    const latestAt = list.reduce((max, o) => (+new Date(o.createdAt) > +new Date(max) ? o.createdAt : max), list[0].createdAt);
+
+    const items: GroupedItem[] = [];
+    const notes: string[] = [];
+    const rejectReasons: string[] = [];
+
+    for (const o of sorted) {
+      if (o.customerName || o.note) {
+        const line = o.customerName ? `${o.customerName}: ${o.note}`.trim() : o.note;
+        if (line && !notes.includes(line)) notes.push(line);
+      }
+      if (o.rejectReason && !rejectReasons.includes(o.rejectReason)) {
+        rejectReasons.push(o.rejectReason);
+      }
+      o.items.forEach((item, itemIndex) => {
+        const itemStatus =
+          o.status === "pending" ? (item.status === "confirmed" ? "confirmed" : "pending") : o.status;
+        items.push({
+          orderId: o.id,
+          itemIndex,
+          orderStatus: o.status,
+          paymentStatus: o.paymentStatus,
+          itemStatus,
+          item,
+        });
+      });
+    }
+
+    const pendingOrderIds = sorted.filter((o) => o.status === "pending").map((o) => o.id);
+    const confirmedOrderIds = sorted.filter((o) => o.status === "confirmed").map((o) => o.id);
+    const preparingOrderIds = sorted.filter((o) => ["preparing", "ready"].includes(o.status)).map((o) => o.id);
+    const activeProgressIds = sorted
+      .filter((o) => ["confirmed", "preparing", "ready"].includes(o.status))
+      .map((o) => o.id);
+    const unpaidAcceptedIds = sorted
+      .filter((o) => ["confirmed", "preparing", "ready", "served"].includes(o.status) && o.paymentStatus === "unpaid")
+      .map((o) => o.id);
+
+    const isPaid = sorted.every((o) => o.paymentStatus === "paid_cash");
+    const isClosed = sorted.every((o) => ["rejected", "cancelled"].includes(o.status));
+    const total = sorted.reduce((sum, o) => sum + o.total, 0);
+
+    let primaryStatus = sorted[0].status;
+    if (pendingOrderIds.length > 0) primaryStatus = "pending";
+    else if (preparingOrderIds.length > 0) primaryStatus = "preparing";
+    else if (confirmedOrderIds.length > 0) primaryStatus = "confirmed";
+    else if (sorted.some((o) => o.status === "served")) primaryStatus = "served";
+
+    return {
+      key,
+      tableNumber: sorted[0].tableNumber,
+      orders: sorted,
+      items,
+      latestAt,
+      total,
+      pendingOrderIds,
+      confirmedOrderIds,
+      preparingOrderIds,
+      unpaidAcceptedIds,
+      activeProgressIds,
+      notes,
+      rejectReasons,
+      isPaid,
+      isClosed,
+      primaryStatus,
+    };
+  });
+}
+
 export default function OrdersPage() {
   const [view, setView] = useState<"active" | "today" | "history">("active");
   const [date, setDate] = useState("");
@@ -62,9 +173,9 @@ export default function OrdersPage() {
   const [sound, setSound] = useState(false);
   const [err, setErr] = useState("");
   const [loaded, setLoaded] = useState(false);
-  const [pendingAction, setPendingAction] = useState<{ id: string; tableNumber: number; type: "reject" | "cancel" } | null>(null);
+  const [pendingAction, setPendingAction] = useState<{ ids: string[]; tableNumber: number; type: "reject" | "cancel" } | null>(null);
   const [reason, setReason] = useState("");
-  const [busyId, setBusyId] = useState("");
+  const [busyKey, setBusyKey] = useState("");
   const seen = useRef<Set<string> | null>(null);
   const soundRef = useRef(false);
   const reqRef = useRef(0);
@@ -104,41 +215,64 @@ export default function OrdersPage() {
     return () => clearInterval(t);
   }, [load]);
 
-  async function act(id: string, action: string, reasonText?: string) {
+  async function patchOrder(id: string, body: Record<string, unknown>) {
+    const res = await fetch(`/api/admin/orders/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const raw = await res.text().catch(() => "");
+      let msg = "";
+      try {
+        msg = JSON.parse(raw)?.error || "";
+      } catch {
+        const clean = raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        if (clean) msg = clean.slice(0, 140);
+      }
+      throw new Error(msg || `Failed (${res.status})`);
+    }
+  }
+
+  async function actBatch(ids: string[], action: string, busyToken: string, reasonText?: string) {
+    if (!ids.length) return;
     setErr("");
-    setBusyId(id);
+    setBusyKey(busyToken);
     try {
-      const res = await fetch(`/api/admin/orders/${id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action, reason: reasonText }),
-      });
-      if (!res.ok) {
-        const raw = await res.text().catch(() => "");
-        let msg = "";
-        try {
-          msg = JSON.parse(raw)?.error || "";
-        } catch {
-          const clean = raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-          if (clean) msg = clean.slice(0, 140);
-        }
-        setErr(msg || `Failed (${res.status})`);
+      for (const id of ids) {
+        await patchOrder(id, { action, reason: reasonText });
       }
       await load();
-    } catch {
-      setErr("Network error while updating order");
+    } catch (e: any) {
+      setErr(e?.message || "Network error while updating order");
+      await load();
     } finally {
-      setBusyId("");
+      setBusyKey("");
+    }
+  }
+
+  async function actItem(orderId: string, itemIndex: number, action: "confirm_item") {
+    const key = `${orderId}:${itemIndex}:${action}`;
+    setErr("");
+    setBusyKey(key);
+    try {
+      await patchOrder(orderId, { action, itemIndex });
+      await load();
+    } catch (e: any) {
+      setErr(e?.message || "Network error while updating item");
+      await load();
+    } finally {
+      setBusyKey("");
     }
   }
 
   async function confirmPendingAction(e: React.FormEvent) {
     e.preventDefault();
     if (!pendingAction) return;
-    const { id, type } = pendingAction;
+    const { ids, type } = pendingAction;
     const note = type === "reject" ? reason.trim() : undefined;
     setPendingAction(null);
-    await act(id, type, note);
+    await actBatch(ids, type, `modal-${ids[0]}`, note);
   }
 
   function switchView(next: "active" | "today" | "history") {
@@ -148,6 +282,7 @@ export default function OrdersPage() {
   }
 
   const pending = orders.filter((o) => o.status === "pending").length;
+  const tableGroups = useMemo(() => groupOrdersByTable(orders), [orders]);
 
   return (
     <main className="container stack">
@@ -340,65 +475,66 @@ export default function OrdersPage() {
           </table>
         </div>
       ) : (
-        <div className="ord-list">
-        {orders.map((o) => {
-          const isPending = o.status === "pending";
-          const isProgress = ["confirmed", "preparing", "ready"].includes(o.status);
-          const canPay = ["confirmed", "preparing", "ready", "served"].includes(o.status) && o.paymentStatus === "unpaid";
-          const isPaid = o.paymentStatus === "paid_cash";
-          const hasRightCol = isPending || isProgress || canPay || isPaid;
-          const accent =
-            o.status === "rejected" || o.status === "cancelled"
+        <div className="ord-list ord-grid">
+          {tableGroups.map((g) => {
+            const hasPending = g.pendingOrderIds.length > 0;
+            const hasProgress = g.activeProgressIds.length > 0;
+            const canPay = g.unpaidAcceptedIds.length > 0;
+            const totalUnits = g.items.reduce((s, it) => s + it.item.qty, 0);
+            const accent = g.isClosed
               ? "off"
-              : o.status === "pending" || o.status === "preparing"
+              : hasPending || g.preparingOrderIds.length > 0
               ? "active"
               : "done";
 
-          return (
-            <div className={`ord-card ${accent} ${isPending ? "is-new" : ""}`} key={o.id}>
-              <div className="ord-card-top">
-                <div className="ord-meta">
-                  <span className={`ord-table ${accent}`}>
-                    <svg viewBox="0 0 24 24" aria-hidden>
-                      <path d="M6 10l3-6h6l3 6" />
-                      <path d="M3 10h18l-1.5 9h-15z" />
-                      <path d="M9 14v2M12 14v2M15 14v2" />
-                    </svg>
-                    Table {o.tableNumber}
-                  </span>
-                  <span className="ord-sep" aria-hidden />
-                  <span className="ord-time">
-                    <svg viewBox="0 0 24 24" aria-hidden>
-                      <circle cx="12" cy="12" r="9" />
-                      <path d="M12 7v5l3 2" />
-                    </svg>
-                    {view === "history" ? when(o.createdAt) : ago(o.createdAt)}
+            return (
+              <div className={`ord-card ord-grid-card ${accent} ${hasPending ? "is-new" : ""}`} key={g.key}>
+                <div className="ord-card-top">
+                  <div className="ord-meta">
+                    <span className={`ord-table ${accent}`}>
+                      <svg viewBox="0 0 24 24" aria-hidden>
+                        <path d="M6 10l3-6h6l3 6" />
+                        <path d="M3 10h18l-1.5 9h-15z" />
+                        <path d="M9 14v2M12 14v2M15 14v2" />
+                      </svg>
+                      Table {g.tableNumber}
+                    </span>
+                    <span className="ord-sep" aria-hidden />
+                    <span className="ord-time">
+                      <svg viewBox="0 0 24 24" aria-hidden>
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 7v5l3 2" />
+                      </svg>
+                      {ago(g.latestAt)}
+                    </span>
+                  </div>
+                  <span className={`ord-status ${STATUS_TONE[g.primaryStatus] || "ok"}`}>
+                    {["served", "confirmed", "ready"].includes(g.primaryStatus) ? (
+                      <svg viewBox="0 0 24 24" aria-hidden>
+                        <circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" />
+                        <path d="M8 12.2l2.5 2.5 5.5-5.5" stroke="#fff" strokeWidth="2.4" fill="none" />
+                      </svg>
+                    ) : (
+                      <i />
+                    )}
+                    {LABEL[g.primaryStatus] || g.primaryStatus}
                   </span>
                 </div>
-                <span className={`ord-status ${STATUS_TONE[o.status] || "ok"}`}>
-                  {o.status === "served" || o.status === "confirmed" || o.status === "ready" ? (
-                    <svg viewBox="0 0 24 24" aria-hidden>
-                      <circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" />
-                      <path d="M8 12.2l2.5 2.5 5.5-5.5" stroke="#fff" strokeWidth="2.4" fill="none" />
-                    </svg>
-                  ) : (
-                    <i />
-                  )}
-                  {LABEL[o.status] || o.status}
-                </span>
-              </div>
 
-              <div className={`ord-card-body ${hasRightCol ? "" : "single"}`}>
-                <div className="ord-items-col">
+                <div className="ord-grid-body">
                   <div className="ord-items">
-                    {o.items.map((i, k) => {
-                      const title = pick(i.name, "en") || pick(i.name, "ta") || pick(i.name, "si");
+                    {g.items.map((entry) => {
+                      const title =
+                        pick(entry.item.name, "en") || pick(entry.item.name, "ta") || pick(entry.item.name, "si");
+                      const isItemPending = entry.itemStatus === "pending";
+                      const isItemBusy = busyKey === `${entry.orderId}:${entry.itemIndex}:confirm_item`;
+
                       return (
-                        <div className="ord-item" key={k}>
+                        <div className="ord-item ord-grid-item" key={`${entry.orderId}-${entry.itemIndex}`}>
                           <div className="ord-item-main">
                             <div className="ord-thumb">
-                              {i.imageUrl ? (
-                                <img src={i.imageUrl} alt={title} />
+                              {entry.item.imageUrl ? (
+                                <img src={entry.item.imageUrl} alt={title} />
                               ) : (
                                 <svg viewBox="0 0 24 24" aria-hidden>
                                   <path d="M3 16h18M5 16a7 7 0 0 1 14 0M12 9V6M9 6h6" />
@@ -407,130 +543,173 @@ export default function OrdersPage() {
                             </div>
                             <div className="ord-item-info">
                               <div className="ord-item-name">
-                                <span className="ord-qty">{i.qty}×</span>
+                                <span className="ord-qty">{entry.item.qty}×</span>
                                 <span>{title}</span>
+                              </div>
+                              <div className="ord-item-sub">
+                                <span className="ord-item-price">{rs(entry.item.price * entry.item.qty)}</span>
+                                {!isItemPending && !g.isClosed && (
+                                  <span className={`ord-item-tag ${STATUS_TONE[entry.itemStatus] || "ok"}`}>
+                                    {LABEL[entry.itemStatus] || entry.itemStatus}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
-                          <div className="ord-item-price">{rs(i.price * i.qty)}</div>
+
+                          {isItemPending && (
+                            <div className="ord-item-acts">
+                              <button
+                                type="button"
+                                className="ord-item-btn confirm"
+                                disabled={isItemBusy || !!busyKey}
+                                onClick={() => actItem(entry.orderId, entry.itemIndex, "confirm_item")}
+                                title="Confirm item"
+                              >
+                                Confirm
+                              </button>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
                   </div>
 
-                  {(o.customerName || o.note) && (
-                    <div className="ord-note">
-                      {o.customerName && <b>{o.customerName}: </b>}
-                      {o.note}
+                  {g.notes.map((n, idx) => (
+                    <div className="ord-note" key={idx}>
+                      {n}
                     </div>
-                  )}
-                  {o.rejectReason && <div className="ord-note">Reason: {o.rejectReason}</div>}
+                  ))}
+                  {g.rejectReasons.map((r, idx) => (
+                    <div className="ord-note" key={`r-${idx}`}>
+                      Reason: {r}
+                    </div>
+                  ))}
+                </div>
 
-                  {o.paymentStatus === "unpaid" && o.items.length > 1 && (
-                    <div className="ord-total-row">
-                      <span>Total:</span>
-                      <b>{rs(o.total)}</b>
+                <div className="ord-grid-foot">
+                  <div className="ord-total-row">
+                    <span>
+                      Total ({totalUnits} {totalUnits === 1 ? "item" : "items"})
+                      {g.isPaid && <span className="ord-paid-pill">Paid</span>}
+                    </span>
+                    <b>{rs(g.total)}</b>
+                  </div>
+
+                  {(hasPending || hasProgress || canPay || g.isPaid) && (
+                    <div className="ord-grid-actions">
+                      {hasPending && (
+                        <div className="ord-pending-row">
+                          <button
+                            type="button"
+                            className="ord-confirm-btn"
+                            disabled={!!busyKey}
+                            onClick={() => actBatch(g.pendingOrderIds, "confirm", `${g.key}-confirm`)}
+                          >
+                            {g.pendingOrderIds.length > 1 ? "Confirm all" : "Confirm"}
+                          </button>
+                          <button
+                            type="button"
+                            className="ord-reject-btn"
+                            disabled={!!busyKey}
+                            onClick={() => {
+                              setReason("");
+                              setPendingAction({
+                                ids: g.pendingOrderIds,
+                                tableNumber: g.tableNumber,
+                                type: "reject",
+                              });
+                            }}
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      )}
+
+                      {hasProgress && (
+                        <div className="ord-steps-row">
+                          <button
+                            type="button"
+                            className={`ord-step-btn ${g.confirmedOrderIds.length > 0 && !g.isPaid ? "next" : g.confirmedOrderIds.length === 0 ? "done" : ""}`}
+                            disabled={g.confirmedOrderIds.length === 0 || !!busyKey}
+                            onClick={() => actBatch(g.confirmedOrderIds, "preparing", `${g.key}-prep`)}
+                          >
+                            <svg viewBox="0 0 24 24" aria-hidden>
+                              <path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6z" />
+                              <path d="M6 17h12" />
+                            </svg>
+                            Preparing
+                          </button>
+                          <button
+                            type="button"
+                            className={`ord-step-btn ${g.preparingOrderIds.length > 0 || (g.isPaid && hasProgress) ? "next" : ""}`}
+                            disabled={g.activeProgressIds.length === 0 || !!busyKey}
+                            onClick={() => actBatch(g.activeProgressIds, "served", `${g.key}-served`)}
+                          >
+                            <svg viewBox="0 0 24 24" aria-hidden>
+                              <path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 10V7M10 7h4" />
+                            </svg>
+                            Served
+                          </button>
+                        </div>
+                      )}
+
+                      {canPay && (
+                        <button
+                          type="button"
+                          className="ord-cash-btn"
+                          disabled={!!busyKey}
+                          onClick={() => actBatch(g.unpaidAcceptedIds, "cash_paid", `${g.key}-cash`)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden>
+                            <rect x="2" y="6" width="20" height="12" rx="2" />
+                            <circle cx="12" cy="12" r="2.2" />
+                            <path d="M6 12h.01M18 12h.01" />
+                          </svg>
+                          <span>{busyKey === `${g.key}-cash` ? "Saving..." : "Mark cash received"}</span>
+                        </button>
+                      )}
+
+                      {!canPay && g.isPaid && (
+                        <div className="ord-cash-done" role="status">
+                          <svg viewBox="0 0 24 24" aria-hidden>
+                            <circle cx="12" cy="12" r="9" fill="#0e9f6e" stroke="none" />
+                            <path d="M8.5 12.2l2.3 2.3 4.7-4.8" stroke="#fff" strokeWidth="2.2" fill="none" />
+                          </svg>
+                          <span>
+                            Paid in cash
+                            {hasProgress && <small> · Tap Served to finish</small>}
+                          </span>
+                        </div>
+                      )}
+
+                      {hasProgress && !g.isPaid && (
+                        <button
+                          type="button"
+                          className="ord-cancel-btn"
+                          disabled={!!busyKey}
+                          onClick={() => {
+                            setReason("");
+                            setPendingAction({
+                              ids: g.activeProgressIds,
+                              tableNumber: g.tableNumber,
+                              type: "cancel",
+                            });
+                          }}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden>
+                            <circle cx="12" cy="12" r="9" fill="#6b7280" stroke="none" />
+                            <path d="M9.5 9.5l5 5M14.5 9.5l-5 5" stroke="#fff" strokeWidth="2" />
+                          </svg>
+                          <span>Cancel Order</span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
-
-                {hasRightCol && (
-                  <div className="ord-actions-col">
-                    {isPending && (
-                      <div className="ord-pending-row">
-                        <button type="button" className="ord-confirm-btn" onClick={() => act(o.id, "confirm")}>
-                          Confirm
-                        </button>
-                        <button
-                          type="button"
-                          className="ord-reject-btn"
-                          disabled={busyId === o.id}
-                          onClick={() => {
-                            setReason("");
-                            setPendingAction({ id: o.id, tableNumber: o.tableNumber, type: "reject" });
-                          }}
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    )}
-
-                    {isProgress && (
-                      <div className="ord-steps-row">
-                        <button
-                          type="button"
-                          className={`ord-step-btn ${o.status === "confirmed" ? "next" : "done"}`}
-                          disabled={o.status !== "confirmed"}
-                          onClick={() => act(o.id, "preparing")}
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden>
-                            <path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6z" />
-                            <path d="M6 17h12" />
-                          </svg>
-                          Preparing
-                        </button>
-                        <button
-                          type="button"
-                          className={`ord-step-btn ${o.status === "preparing" || o.status === "ready" ? "next" : ""}`}
-                          disabled={!["preparing", "ready"].includes(o.status)}
-                          onClick={() => act(o.id, "served")}
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden>
-                            <path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 10V7M10 7h4" />
-                          </svg>
-                          Served
-                        </button>
-                      </div>
-                    )}
-
-                    {canPay && (
-                      <button type="button" className="ord-cash-btn" onClick={() => act(o.id, "cash_paid")}>
-                        <svg viewBox="0 0 24 24" aria-hidden>
-                          <rect x="2" y="6" width="20" height="12" rx="2" />
-                          <circle cx="12" cy="12" r="2.2" />
-                          <path d="M6 12h.01M18 12h.01" />
-                        </svg>
-                        <span>Cash received</span>
-                        <svg className="ord-check-ic" viewBox="0 0 24 24" aria-hidden>
-                          <circle cx="12" cy="12" r="9" fill="#0e9f6e" stroke="none" />
-                          <path d="M8.5 12.2l2.3 2.3 4.7-4.8" stroke="#fff" strokeWidth="2.2" fill="none" />
-                        </svg>
-                      </button>
-                    )}
-
-                    {!canPay && isPaid && (
-                      <div className="ord-cash-done">
-                        <svg viewBox="0 0 24 24" aria-hidden>
-                          <circle cx="12" cy="12" r="9" fill="#0e9f6e" stroke="none" />
-                          <path d="M8.5 12.2l2.3 2.3 4.7-4.8" stroke="#fff" strokeWidth="2.2" fill="none" />
-                        </svg>
-                        <span>Cash received</span>
-                      </div>
-                    )}
-
-                    {isProgress && (
-                      <button
-                        type="button"
-                        className="ord-cancel-btn"
-                        disabled={busyId === o.id}
-                        onClick={() => {
-                          setReason("");
-                          setPendingAction({ id: o.id, tableNumber: o.tableNumber, type: "cancel" });
-                        }}
-                      >
-                        <svg viewBox="0 0 24 24" aria-hidden>
-                          <circle cx="12" cy="12" r="9" fill="#6b7280" stroke="none" />
-                          <path d="M9.5 9.5l5 5M14.5 9.5l-5 5" stroke="#fff" strokeWidth="2" />
-                        </svg>
-                        <span>Cancel Order</span>
-                      </button>
-                    )}
-                  </div>
-                )}
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
         </div>
       )}
 
@@ -577,7 +756,7 @@ export default function OrdersPage() {
               <button type="button" className="btn ghost" onClick={() => setPendingAction(null)}>
                 Keep order
               </button>
-              <button type="submit" className="btn danger" disabled={busyId === pendingAction.id}>
+              <button type="submit" className="btn danger" disabled={!!busyKey}>
                 {pendingAction.type === "reject" ? "Reject order" : "Cancel order"}
               </button>
             </div>

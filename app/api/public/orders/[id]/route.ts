@@ -18,7 +18,12 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       paymentStatus: o.paymentStatus,
       tableNumber: o.tableNumber,
       total: o.total,
-      items: o.items.map((i: any) => ({ name: i.name, price: i.price, qty: i.qty })),
+      items: o.items.map((i: any) => ({
+        name: i.name,
+        price: i.price,
+        qty: i.qty,
+        status: o.status === "pending" ? (i.status === "confirmed" ? "confirmed" : "pending") : o.status,
+      })),
       createdAt: o.createdAt,
       publicId: o.publicId,
     },

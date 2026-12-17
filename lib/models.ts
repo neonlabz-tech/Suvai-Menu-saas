@@ -105,6 +105,7 @@ const orderSchema = new Schema(
         name: L,
         price: Number,
         qty: Number,
+        status: { type: String, enum: ["pending", "confirmed"], default: "pending" },
         _id: false,
       },
     ],
@@ -133,6 +134,9 @@ export const Category = mongoose.models.Category || mongoose.model("Category", c
 export const Item = mongoose.models.Item || mongoose.model("Item", itemSchema);
 
 export const Table = mongoose.models.Table || mongoose.model("Table", tableSchema);
+if (mongoose.models.Order && !(mongoose.models.Order.schema.path("items") as any)?.schema?.path("status")) {
+  delete (mongoose.models as any).Order;
+}
 export const Order = mongoose.models.Order || mongoose.model("Order", orderSchema);
 
 export type { Types };

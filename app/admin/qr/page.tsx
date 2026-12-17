@@ -27,8 +27,8 @@ export default async function QrPage() {
 
   return (
     <main className="container stack">
-      <div className="row spread no-print">
-        <div>
+      <div className="row spread no-print qr-top-bar">
+        <div className="qr-top-info">
           <h1>QR codes</h1>
           <div className="muted">
             Every table has its own secret QR code.{" "}

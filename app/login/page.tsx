@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Globe, QrCode, ReceiptText } from "lucide-react";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -45,9 +46,9 @@ export default function LoginPage() {
           <h2>Welcome to <span className="gradient-text">Suvai Menu</span></h2>
           <p>Manage your menu, table QR codes and live orders from one place.</p>
           <ul className="auth-feats">
-            <li><span>📱</span>QR menus for every table</li>
-            <li><span>🧾</span>Live orders in real time</li>
-            <li><span>🌐</span>Tamil · English · Sinhala</li>
+            <li><span><QrCode size={15} strokeWidth={2.1} aria-hidden /></span>QR menus for every table</li>
+            <li><span><ReceiptText size={15} strokeWidth={2.1} aria-hidden /></span>Live orders in real time</li>
+            <li><span><Globe size={15} strokeWidth={2.1} aria-hidden /></span>Tamil · English · Sinhala</li>
           </ul>
         </div>
       </div>
