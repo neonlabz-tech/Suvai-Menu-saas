@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { LayoutGrid } from "lucide-react";
 import { UI, pick, rs } from "@/lib/i18n";
 import { pickCategoryIcon, pickFoodIcon } from "@/lib/foodIcons";
@@ -54,6 +54,9 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
   const [filt, setFilt] = useState(false);
   const [fav, setFav] = useState<string[]>([]);
   const [openState, setOpenState] = useState<boolean | null>(null);
+  const [page, setPage] = useState(1);
+  const [showAll, setShowAll] = useState(false);
+  const itemsSecRef = useRef<HTMLElement>(null);
 
   // Open / Closed from the shop's opening hours (Sri Lanka time)
   useEffect(() => {
@@ -388,6 +391,35 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
     if (sort === "high") l = [...l].sort((a, b) => b.price - a.price);
     return l;
   })();
+  const ITEMS_PER_PAGE = 8;
+  const totalPages = Math.max(1, Math.ceil(flat.length / ITEMS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedItems = flat.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  const displayedItems = showAll ? flat : pagedItems;
+
+  useEffect(() => {
+    setPage(1);
+  }, [cat, needle, sort, hideSold]);
+
+  const goToPage = (next: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, next));
+    if (clamped === currentPage) return;
+    setPage(clamped);
+    requestAnimationFrame(() => {
+      itemsSecRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
+  const pageNumbers: (number | "...")[] = (() => {
+    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
+    const out: (number | "...")[] = [1];
+    if (currentPage > 3) out.push("...");
+    for (let p = Math.max(2, currentPage - 1); p <= Math.min(totalPages - 1, currentPage + 1); p++) out.push(p);
+    if (currentPage < totalPages - 2) out.push("...");
+    out.push(totalPages);
+    return out;
+  })();
+
   const showPop = cat === "all" && !needle && menu.popular.length > 0;
   const heading = cat === "all" ? t.exploreMenu : pick(menu.categories.find((c) => c.id === cat)?.name || {}, lang);
 
@@ -501,14 +533,20 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
 
             <div className="rf-cats">
               <button className={`rf-cat ${cat === "all" ? "on" : ""}`} onClick={() => setCat("all")}>
-                <span><LayoutGrid size={21} strokeWidth={1.85} aria-hidden="true" /></span>
+                <span className="rf-cat-media"><LayoutGrid size={21} strokeWidth={1.85} aria-hidden="true" /></span>
                 {t.all}
               </button>
               {menu.categories.map((c) => {
                 const CatIcon = pickCategoryIcon(c, lang);
                 return (
                   <button key={c.id} className={`rf-cat ${cat === c.id ? "on" : ""}`} onClick={() => setCat(c.id)}>
-                    <span><CatIcon size={21} strokeWidth={1.85} aria-hidden="true" /></span>
+                    <span className={`rf-cat-media ${c.imageUrl ? "has-img" : ""}`}>
+                      {c.imageUrl ? (
+                        <img src={c.imageUrl} alt="" loading="lazy" />
+                      ) : (
+                        <CatIcon size={21} strokeWidth={1.85} aria-hidden="true" />
+                      )}
+                    </span>
                     {pick(c.name, lang)}
                   </button>
                 );
@@ -556,12 +594,12 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
               );
             })()}
 
-            <section className="rf-sec">
+            <section className="rf-sec rf-items-sec" ref={itemsSecRef}>
               <h2 className="rf-h bar">{showPop ? "All Items" : heading}<small>{flat.length} {t.dishes}</small></h2>
               {menu.categories.length === 0 && <p className="m-foot">{t.empty}</p>}
               {menu.categories.length > 0 && flat.length === 0 && <p className="m-foot">{t.noResults}</p>}
               <div className="rf-items">
-                {flat.map((i, n) => {
+                {displayedItems.map((i, n) => {
                   const ItemIcon = pickFoodIcon([i.name.en, i.name.ta, i.name.si, pick(i.name, lang)].filter(Boolean).join(" "));
                   return (
                   <article className={`rf-card ${i.available ? "" : "sold"}`} key={i.id} style={{ ["--d" as any]: `${Math.min(n, 12) * 45}ms` }}>
@@ -578,6 +616,64 @@ export default function MenuView({ menu, table, orderToken }: { menu: PublicMenu
                   );
                 })}
               </div>
+
+              {totalPages > 1 && (
+                <nav className="rf-pager" aria-label="Items pagination">
+                  {!showAll && (
+                    <>
+                      <button
+                        type="button"
+                        className="rf-page-btn nav"
+                        onClick={() => goToPage(currentPage - 1)}
+                        disabled={currentPage === 1}
+                        aria-label="Previous page"
+                      >
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="m15 18-6-6 6-6" />
+                        </svg>
+                      </button>
+                      <div className="rf-page-nums">
+                        {pageNumbers.map((num, idx) =>
+                          num === "..." ? (
+                            <span key={`dots-${idx}`} className="rf-page-dots" aria-hidden="true">…</span>
+                          ) : (
+                            <button
+                              key={num}
+                              type="button"
+                              className={`rf-page-btn ${num === currentPage ? "on" : ""}`}
+                              onClick={() => goToPage(num)}
+                              aria-label={`Page ${num}`}
+                              aria-current={num === currentPage ? "page" : undefined}
+                            >
+                              {num}
+                            </button>
+                          )
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="rf-page-btn nav"
+                        onClick={() => goToPage(currentPage + 1)}
+                        disabled={currentPage === totalPages}
+                        aria-label="Next page"
+                      >
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="m9 18 6-6-6-6" />
+                        </svg>
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className={`rf-page-btn rf-page-all ${showAll ? "on" : ""}`}
+                    onClick={() => setShowAll((current) => !current)}
+                    aria-label={showAll ? "Show paginated items" : "Show all items"}
+                    aria-pressed={showAll}
+                  >
+                    {showAll ? "Pages" : "All"}
+                  </button>
+                </nav>
+              )}
             </section>
           </main>
         </div>

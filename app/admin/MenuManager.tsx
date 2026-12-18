@@ -71,7 +71,7 @@ export default function MenuManager({
           <h1>Menu</h1>
           <div className="muted">Choose a category to view and manage its dishes, or add and organize categories.</div>
         </div>
-        <div className="row">
+        <div className="row mn-head-actions">
           <button className="btn" onClick={() => setCatEdit({ name: blank(), imageUrl: "" })}>
             + Category
           </button>

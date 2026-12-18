@@ -33,7 +33,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   });
 }
 
-/** Customer cancels their own order — only allowed while still pending (before staff confirms). */
+/** Customer cancels their own order - only allowed while still pending (before staff confirms). */
 export async function PATCH(_req: Request, { params }: { params: { id: string } }) {
   if (!/^[A-Za-z0-9_-]{10,40}$/.test(params.id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   await connectDB();
