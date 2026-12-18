@@ -7,7 +7,7 @@ export type PublicMenu = {
     whatsapp: string; reviewUrl: string; openTime: string; closeTime: string;
     languages: string[]; defaultLang: string;
   };
-  categories: { id: string; name: Record<string, string>; items: PublicItem[] }[];
+  categories: { id: string; name: Record<string, string>; imageUrl: string; items: PublicItem[] }[];
   popular: PublicItem[]; // most ordered items (empty until the shop has orders)
 };
 export type PublicItem = {
@@ -65,11 +65,15 @@ export async function getPublicMenu(slug: string): Promise<PublicMenu | null> {
       phone: r.phone || "", address: r.address || "", languages: r.languages, defaultLang: r.defaultLang,
     },
     categories: cats
-      .map((c) => ({
-        id: String(c._id),
-        name: { ta: c.name?.ta || "", en: c.name?.en || "", si: c.name?.si || "" },
-        items: byCat.get(String(c._id)) || [],
-      }))
+      .map((c) => {
+        const list = byCat.get(String(c._id)) || [];
+        return {
+          id: String(c._id),
+          name: { ta: c.name?.ta || "", en: c.name?.en || "", si: c.name?.si || "" },
+          imageUrl: c.imageUrl || list.find((i) => i.imageUrl)?.imageUrl || "",
+          items: list,
+        };
+      })
       .filter((c) => c.items.length > 0),
   };
 }

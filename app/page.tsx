@@ -1,7 +1,23 @@
 import Link from "next/link";
 import { Coffee, Croissant, CupSoda, Hotel, Leaf, UtensilsCrossed } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { CountUp, DemoSection, FAQ_ITEMS, FaqChatbot, HeroStage3D, LandingNav, PhoneDemo, PricingSection, Reveal, ScrollBar, SectionLink, SiteFooter, SmoothScroll, WhatsAppButton } from "@/components/landing";
+import {
+  CountUp,
+  DemoSection,
+  FAQ_ITEMS,
+  FaqAccordion,
+  HeroStage3D,
+  LandingNav,
+  MobileFlowPreview,
+  PhoneDemo,
+  // PricingSection,
+  Reveal,
+  ScrollBar,
+  SectionLink,
+  SiteFooter,
+  SmoothScroll,
+  WhatsAppButton,
+} from "@/components/landing";
 
 const STEPS = [
   ["01", "We set you up", "Tell us your shop name. We create your menu address and your login."],
@@ -77,9 +93,9 @@ export default function Home() {
             </p>
             <div className="sp-cta">
               <Link className="sp-btn green lg" href="/book-demo">Book a demo</Link>
-              <SectionLink className="sp-btn white lg" to="features">See it live</SectionLink>
+              <SectionLink className="sp-btn white lg" to="how">How it works</SectionLink>
             </div>
-            <div className="sp-note"><b>30 days free</b><i />Works in any browser<i />Cash friendly</div>
+            <div className="sp-note"><b>30 days free trial</b><i />Works in any browser<i />Cash friendly</div>
           </div>
           <HeroStage3D>
             <div className="qr-float"><QrArt /></div>
@@ -95,7 +111,9 @@ export default function Home() {
         <div className="track">{[...SHOPS, ...SHOPS, ...SHOPS].map((s, i) => <span key={i}>{s}</span>)}</div>
       </div>
 
-      <PricingSection />
+      <MobileFlowPreview />
+
+      {/* <PricingSection /> */}
 
       <section className="sp-sec" id="for">
         <div className="sp-wrap">
@@ -104,17 +122,29 @@ export default function Home() {
             <h2>Whatever you serve,<br />your menu fits.</h2>
             <p className="sub">Restaurants, cafes, coffee shops, tea shops and more. Same easy dashboard, your own colours, your own menu.</p>
           </Reveal>
-          <div className="sp-for">
-            {FOR.map(([Icon, bg, fg, t, d], i) => (
-              <Reveal key={t} delay={(i % 3) * 0.08}>
-                <div className="c">
-                  <span className="em" style={{ background: bg, color: fg }}>
-                    <Icon size={25} strokeWidth={1.9} aria-hidden="true" />
-                  </span>
-                  <div><h3>{t}</h3><p>{d}</p></div>
+          <div className="sp-for-marquee">
+            <div className="sp-for">
+              {FOR.map(([Icon, bg, fg, t, d], i) => (
+                <Reveal key={t} delay={(i % 3) * 0.08}>
+                  <div className="c">
+                    <span className="em" style={{ background: bg, color: fg }}>
+                      <Icon size={25} strokeWidth={1.9} aria-hidden="true" />
+                    </span>
+                    <div><h3>{t}</h3><p>{d}</p></div>
+                  </div>
+                </Reveal>
+              ))}
+              {FOR.map(([Icon, bg, fg, t, d]) => (
+                <div key={`clone-${t}`} className="sp-for-clone" aria-hidden="true">
+                  <div className="c">
+                    <span className="em" style={{ background: bg, color: fg }}>
+                      <Icon size={25} strokeWidth={1.9} aria-hidden="true" />
+                    </span>
+                    <div><h3>{t}</h3><p>{d}</p></div>
+                  </div>
                 </div>
-              </Reveal>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -132,9 +162,40 @@ export default function Home() {
             <h2>Live in one afternoon.</h2>
             <p className="sub">We do the setup with you. You only decide what is on the menu.</p>
           </Reveal>
-          <div className="sp-steps">
+          <div className="sp-steps-cycle">
+            <svg className="sp-cycle-svg-mob" viewBox="0 0 360 360" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="spMobOrbitGrad" x1="229" y1="45" x2="324" y2="180" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#72e86b" stopOpacity="0.15" />
+                  <stop offset="55%" stopColor="#2fd6a0" stopOpacity="0.85" />
+                  <stop offset="100%" stopColor="#0f9668" stopOpacity="1" />
+                </linearGradient>
+              </defs>
+              {/* Subtle rotating circular guide & animated orbital arrows */}
+              <circle className="sp-mob-ring" cx="180" cy="180" r="144" stroke="rgba(15, 150, 104, 0.16)" strokeWidth="2" strokeDasharray="6 10" />
+              <g className="sp-mob-orbit">
+                {[0, 120, 240].map((deg) => (
+                  <g key={deg} transform={`rotate(${deg} 180 180)`}>
+                    <path
+                      d="M 229.3 44.7 A 144 144 0 0 1 324 180"
+                      stroke="url(#spMobOrbitGrad)"
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M 317.5 172.5 L 324 183.5 L 330.5 172.5"
+                      stroke="#0f9668"
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </g>
+                ))}
+              </g>
+            </svg>
+
             {STEPS.map(([n, t, d], i) => (
-              <Reveal key={n} delay={i * 0.1}>
+              <Reveal key={n} delay={i * 0.1} className={`sp-step-slot slot-${i + 1}`}>
                 <div className={`sp-step step-${i + 1}`}>
                   <div className="sp-step-head">
                     <div className="n">{n}</div>
@@ -144,13 +205,32 @@ export default function Home() {
                   <p>{d}</p>
                   <div className="sp-step-bar" aria-hidden><i style={{ width: `${((i + 1) / 3) * 100}%` }} /></div>
                 </div>
+                {i < 2 && (
+                  <div className={`sp-step-arrow ${i === 1 ? "flip" : ""}`} aria-hidden="true">
+                    <svg viewBox="0 0 60 44" width="52" height="38" fill="none">
+                      <path
+                        d="M 18 4 Q 44 10 38 29 L 47 28 L 32 42 L 22 26 L 30 28 Q 34 14 18 4 Z"
+                        fill="#0f9668"
+                      />
+                    </svg>
+                  </div>
+                )}
               </Reveal>
             ))}
+
+            <div className="sp-cycle-mobile-loop" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="22" height="22" fill="none">
+                <path d="M13 33C13 20 22 12 34 12L34 7L45 15.5L34 24L34 19C25 19 18 25 17 34Z" fill="#0f9668" />
+                <path d="M44 17C53 24 55 37 48 47L52.5 50L40 53L39 40.5L43.5 43.5C49 36 48 25 41 19Z" fill="#17b26a" />
+                <path d="M41 50C30 56 18 51 14 40L9.5 42L14 30L25 36.5L20.5 38.5C24 46 33 49 41 46Z" fill="#0d8259" />
+              </svg>
+              <span>Update your menu anytime in seconds</span>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="sp-wrap" style={{ paddingBottom: 92 }}>
+      <section className="sp-wrap">
         <Reveal>
           <div className="sp-stats">
             <div className="sp-stat mint"><i className="sp-stat-dot" aria-hidden /><CountUp to={3} suffix=" Languages" /><span>English · Tamil · Sinhala</span></div>
@@ -159,6 +239,20 @@ export default function Home() {
             <div className="sp-stat dark"><i className="sp-stat-dot" aria-hidden /><CountUp to={100} suffix="%" /><span>Menu under your control</span></div>
           </div>
         </Reveal>
+      </section>
+
+      <section className="sp-sec sp-faq-sec" id="faq">
+        <div className="sp-faq-glow" aria-hidden />
+        <div className="sp-wrap sp-faq-grid">
+          <Reveal className="sp-faq-left">
+            <span className="sp-eyebrow">FAQ</span>
+            <h2>Frequently asked<br />questions.</h2>
+            <p className="sub">Quick answers about setup, languages, and table ordering.</p>
+          </Reveal>
+          <Reveal delay={0.08}>
+            <FaqAccordion items={FAQ_ITEMS} />
+          </Reveal>
+        </div>
       </section>
 
       <Reveal>
@@ -175,7 +269,6 @@ export default function Home() {
       </Reveal>
 
       <WhatsAppButton />
-      <FaqChatbot items={FAQ_ITEMS} />
 
       <SiteFooter />
     </div>
