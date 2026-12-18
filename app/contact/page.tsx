@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BackToTop, FaqChatbot, LandingNav, ScrollBar, SiteFooter, SmoothScroll, WhatsAppButton } from "@/components/landing";
+import { BackToTop, LandingNav, ScrollBar, SiteFooter, SmoothScroll, WhatsAppButton } from "@/components/landing";
 import { ContactForm } from "./ContactForm";
 
 export const metadata: Metadata = {
@@ -73,7 +73,6 @@ export default function ContactPage() {
 
       <BackToTop />
       <WhatsAppButton />
-      <FaqChatbot />
 
       <SiteFooter homePrefix="/" />
     </div>
