@@ -9,7 +9,7 @@ export async function submitWeb3Form(payload: Record<string, unknown>): Promise<
     return {
       ok: false,
       error:
-        "Web3Forms access key is not configured yet. Please add NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY for info@theneonlabz.com, or email us directly at info@theneonlabz.com.",
+        "Web3Forms access key is not configured yet. Please add NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY for support@suvaimenu.com, or email us directly at support@suvaimenu.com",
     };
   }
 
@@ -31,14 +31,14 @@ export async function submitWeb3Form(payload: Record<string, unknown>): Promise<
     if (!res.ok || !data.success) {
       return {
         ok: false,
-        error: data.message || "Could not send your request. Please try again or email info@theneonlabz.com.",
+        error: data.message || "Could not send your request. Please try again or email support@suvaimenu.com",
       };
     }
     return { ok: true };
   } catch {
     return {
       ok: false,
-      error: "Network error while sending. Please check your connection or email info@theneonlabz.com.",
+      error: "Network error while sending. Please check your connection or email support@suvaimenu.com",
     };
   }
 }
