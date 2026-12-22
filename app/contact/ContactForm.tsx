@@ -76,7 +76,7 @@ export function ContactForm() {
         </div>
         <h3>Message sent!</h3>
         <p>
-          Thank you for reaching out. Your inquiry has been delivered to <b>info@theneonlabz.com</b> and our team will reply soon.
+          Thank you for reaching out. Your inquiry has been delivered to <b>support@suvaimenu.com</b> and our team will reply soon.
         </p>
         <button type="button" className="sp-btn green" onClick={() => setSent(false)}>
           Send another message
@@ -89,7 +89,7 @@ export function ContactForm() {
     <form className="sp-contact-card sp-contact-form" onSubmit={onSubmit} noValidate={false}>
       <div className="sp-contact-form-head">
         <h2>Send us a message</h2>
-        <p>Messages go straight to our team at info@theneonlabz.com.</p>
+        <p>Messages go straight to our team at support@suvaimenu.com</p>
       </div>
 
       {error && (
