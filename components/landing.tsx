@@ -1431,7 +1431,7 @@ export function SiteFooter({ homePrefix = "" }: { homePrefix?: string }) {
                   <rect x="3" y="5" width="18" height="14" rx="3" />
                   <path d="M3 7l9 6 9-6" />
                 </svg>
-                <span>info@theneonlabz.com</span>
+                <span>support@suvaimenu.com</span>
               </a>
               <a href="https://wa.me/94714312534" target="_blank" rel="noopener noreferrer">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -75,7 +75,7 @@ export function BookDemoForm() {
         </div>
         <h3>Demo booked!</h3>
         <p>
-          Thank you! Your demo request for <b>{sentRestaurant}</b> has been sent to <b>info@theneonlabz.com</b>. Our team will reach out shortly via WhatsApp or email to confirm your walkthrough.
+          Thank you! Your demo request for <b>{sentRestaurant}</b> has been sent to <b>support@suvaimenu.com</b>. Our team will reach out shortly via WhatsApp or email to confirm your walkthrough.
         </p>
         <button type="button" className="sp-btn green" onClick={() => setSentRestaurant("")}>
           Book another demo

@@ -4,7 +4,7 @@ import { ContactForm } from "./ContactForm";
 
 export const metadata: Metadata = {
   title: "Contact Us - Suvai Menu",
-  description: "Contact Suvai Menu at info@theneonlabz.com for your free 30-day trial, QR menu setup, or support.",
+  description: "Contact Suvai Menu at support@suvaimenu.com for your free 30-day trial, QR menu setup, or support.",
 };
 
 export default function ContactPage() {
@@ -36,7 +36,7 @@ export default function ContactPage() {
                 </span>
                 <div>
                   <small>Email us</small>
-                  <strong>info@theneonlabz.com</strong>
+                  <strong>support@suvaimenu.com</strong>
                 </div>
               </a>
 
